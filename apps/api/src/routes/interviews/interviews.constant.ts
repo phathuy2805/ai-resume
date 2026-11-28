@@ -58,6 +58,16 @@ export const INTERVIEW_INVITE_TTL_MS = INTERVIEW_INVITE_TTL_DAYS * 24 * 60 * 60 
 export const INTERVIEW_SESSION_TTL_HOURS = 24;
 export const INTERVIEW_SESSION_TTL_MS = INTERVIEW_SESSION_TTL_HOURS * 60 * 60 * 1000;
 
+/** Field multipart chứa file ghi âm của API upload audio (W3-BE-02). */
+export const INTERVIEW_AUDIO_FIELD = 'audio';
+/** Tối đa 5MB (~2 phút ghi âm, FE tự dừng ở 2 phút). */
+export const INTERVIEW_AUDIO_MAX_SIZE_BYTES = 5 * 1024 * 1024;
+
+/** Key S3 của file ghi âm một câu; upload lại cùng định dạng thì ghi đè. */
+export function buildTurnAudioKey(interviewId: string, turnId: string, extension: string): string {
+  return `interviews/${interviewId}/${turnId}.${extension}`;
+}
+
 export const INTERVIEW_COMPLETED_EVENT = 'interview.completed';
 export const INTERVIEW_AI_QUEUE_PRIORITY = 10;
 export const MAX_ANSWER_TEXT_LENGTH = 3000;

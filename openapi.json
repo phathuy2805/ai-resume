@@ -2693,6 +2693,237 @@
         ]
       }
     },
+    "/api/interviews/{interviewId}/turns/{turnId}/audio": {
+      "post": {
+        "description": "Multipart form-data, field `audio`: 1 file webm / mp4 / ogg / wav, tối đa 5MB (~2 phút).\n\nChỉ nhận khi phiên đang diễn ra (đã bắt đầu, chưa nộp, chưa quá 24 giờ) và `turnId` là câu đang hỏi.\n\nFile được lưu lên S3 và gắn vào câu; upload lại trước khi gửi sẽ ghi đè. **Không nhận dạng giọng nói ở bước này** — chữ được nhận dạng một lần khi phiên kết thúc.\n\nSau khi nhận `{ audioKey }`, FE gửi `interview:answer { turnId, source: \"VOICE\" }` qua Socket.IO để sang câu tiếp.",
+        "operationId": "InterviewAudioController_uploadTurnAudio",
+        "parameters": [
+          {
+            "name": "interviewId",
+            "required": true,
+            "in": "path",
+            "description": "Mã định danh phiên phỏng vấn (UUID)",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "turnId",
+            "required": true,
+            "in": "path",
+            "description": "Mã định danh câu hỏi đang hỏi (UUID)",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "File ghi âm câu trả lời",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "audio"
+                ],
+                "properties": {
+                  "audio": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "File ghi âm webm / mp4 / ogg / wav, tối đa 5MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã lưu file ghi âm cho câu hỏi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UploadTurnAudioResDto_Output"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Thiếu file ghi âm, hoặc interviewId / turnId không đúng định dạng UUID",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "AUDIO_REQUIRED": {
+                    "summary": "Vui lòng ghi âm câu trả lời trước khi gửi",
+                    "value": {
+                      "statusCode": 400,
+                      "message": "Vui lòng ghi âm câu trả lời trước khi gửi",
+                      "code": "AUDIO_REQUIRED",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu access token hoặc token không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải tài khoản ứng viên, hoặc không phải chủ phiên phỏng vấn",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "Bạn không có quyền truy cập phiên phỏng vấn này",
+                    "value": {
+                      "statusCode": 403,
+                      "message": "Bạn không có quyền truy cập phiên phỏng vấn này",
+                      "code": "FORBIDDEN",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy phiên phỏng vấn, hoặc câu hỏi không thuộc phiên",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INTERVIEW_NOT_FOUND": {
+                    "summary": "Không tìm thấy phiên phỏng vấn",
+                    "value": {
+                      "statusCode": 404,
+                      "message": "Không tìm thấy phiên phỏng vấn",
+                      "code": "INTERVIEW_NOT_FOUND",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  },
+                  "TURN_NOT_FOUND": {
+                    "summary": "Câu hỏi không thuộc phiên phỏng vấn này",
+                    "value": {
+                      "statusCode": 404,
+                      "message": "Câu hỏi không thuộc phiên phỏng vấn này",
+                      "code": "TURN_NOT_FOUND",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên chưa bắt đầu / đã nộp, đã quá hạn 24 giờ, hoặc turnId không phải câu đang hỏi (đã trả lời / chưa tới)",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INVALID_STATE": {
+                    "summary": "Phiên phỏng vấn chưa bắt đầu hoặc đã kết thúc",
+                    "value": {
+                      "statusCode": 409,
+                      "message": "Phiên phỏng vấn chưa bắt đầu hoặc đã kết thúc",
+                      "code": "INVALID_STATE",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  },
+                  "INTERVIEW_EXPIRED": {
+                    "summary": "Phiên phỏng vấn đã quá hạn hoàn thành (24 giờ kể từ khi bắt đầu)",
+                    "value": {
+                      "statusCode": 409,
+                      "message": "Phiên phỏng vấn đã quá hạn hoàn thành (24 giờ kể từ khi bắt đầu)",
+                      "code": "INTERVIEW_EXPIRED",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  },
+                  "TURN_NOT_CURRENT": {
+                    "summary": "Chỉ được gửi ghi âm cho câu hỏi hiện tại",
+                    "value": {
+                      "statusCode": 409,
+                      "message": "Chỉ được gửi ghi âm cho câu hỏi hiện tại",
+                      "code": "TURN_NOT_CURRENT",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Định dạng không hỗ trợ, hoặc file lớn hơn 5MB",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "AUDIO_UNSUPPORTED": {
+                    "summary": "Định dạng ghi âm không được hỗ trợ (chỉ nhận webm, mp4, ogg, wav)",
+                    "value": {
+                      "statusCode": 422,
+                      "message": "Định dạng ghi âm không được hỗ trợ (chỉ nhận webm, mp4, ogg, wav)",
+                      "code": "AUDIO_UNSUPPORTED",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  },
+                  "AUDIO_TOO_LARGE": {
+                    "summary": "File ghi âm có dung lượng tối đa 5MB (khoảng 2 phút)",
+                    "value": {
+                      "statusCode": 422,
+                      "message": "File ghi âm có dung lượng tối đa 5MB (khoảng 2 phút)",
+                      "code": "AUDIO_TOO_LARGE",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Ứng viên upload file ghi âm câu trả lời của câu đang hỏi (W3-BE-02)",
+        "tags": [
+          "Interviews"
+        ]
+      }
+    },
     "/api/applications/{id}/interview": {
       "get": {
         "description": "Trả danh sách lượt hỏi đáp (kèm nguồn VOICE/TEXT, transcriptStatus, askedAt, answeredAt, durationSec, isEmpty, link presigned audioUrl để nghe lại).\n\nTrả điểm 4 tiêu chí, totalScore, passThreshold, rubricWeights, nhận xét tổng quan, trích dẫn bằng chứng từng tiêu chí, aiRecommendation (PASS/REJECT), quyết định của HR, evaluationError và phase/hạn của phiên.",
@@ -3200,113 +3431,6 @@
         "summary": "Ứng viên xem phản hồi sau quyết định của HR (vòng CV bị loại hoặc vòng phỏng vấn)",
         "tags": [
           "Interviews"
-        ]
-      }
-    },
-    "/api/screening/trigger/{applicationId}": {
-      "post": {
-        "operationId": "ScreeningDraftController_triggerScreening",
-        "parameters": [
-          {
-            "name": "applicationId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "[Phác thảo Tuần 2] Kích hoạt phân tích và chấm điểm CV ứng viên bằng AI",
-        "tags": [
-          "Draft - Screening (Week 2)"
-        ]
-      }
-    },
-    "/api/screening/result/{applicationId}": {
-      "get": {
-        "operationId": "ScreeningDraftController_getScreeningResult",
-        "parameters": [
-          {
-            "name": "applicationId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "[Phác thảo Tuần 2] Lấy kết quả chấm điểm sàng lọc, điểm mạnh và lỗ hổng kỹ năng",
-        "tags": [
-          "Draft - Screening (Week 2)"
-        ]
-      }
-    },
-    "/api/dashboard/overview": {
-      "get": {
-        "operationId": "DashboardDraftController_getOverview",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "[Phác thảo] Lấy thống kê số lượng hồ sơ, tỉ lệ đạt sơ tuyển cho HR",
-        "tags": [
-          "Draft - Dashboard (Week 2 & 3)"
-        ]
-      }
-    },
-    "/api/dashboard/candidates-ranking/{jobId}": {
-      "get": {
-        "operationId": "DashboardDraftController_getCandidatesRanking",
-        "parameters": [
-          {
-            "name": "jobId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "[Phác thảo] Bảng xếp hạng ứng viên theo độ phù hợp ngữ nghĩa vector và điểm AI",
-        "tags": [
-          "Draft - Dashboard (Week 2 & 3)"
         ]
       }
     }
@@ -6926,6 +7050,19 @@
         "required": [
           "url",
           "expiresInSec"
+        ],
+        "additionalProperties": false
+      },
+      "UploadTurnAudioResDto_Output": {
+        "type": "object",
+        "properties": {
+          "audioKey": {
+            "type": "string",
+            "description": "Key S3 của file ghi âm đã lưu (interviews/{interviewId}/{turnId}.{đuôi})"
+          }
+        },
+        "required": [
+          "audioKey"
         ],
         "additionalProperties": false
       },
