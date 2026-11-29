@@ -235,6 +235,40 @@ Sau đó gửi `interview:answer { turnId, source: "VOICE" }` (không cần gử
 | 422  | `AUDIO_UNSUPPORTED`   | Định dạng không hỗ trợ / nội dung không phải file ghi âm       | Gợi ý chuyển sang trả lời bằng chữ                 |
 | 422  | `AUDIO_TOO_LARGE`     | File > 5MB                                                     | Ghi ngắn lại                                       |
 
+### Xem lại câu trả lời sau khi nộp (`GET /api/me/interviews/:interviewId/transcript` — W3-BE-02)
+
+Dùng cho màn **Hoàn thành** và nút **"Xem lại câu trả lời"** (W3-FE-01). Chỉ đọc, không có API sửa.
+
+- Role `CANDIDATE`, chỉ chủ phiên; chỉ khi phiên **đã nộp** (trả lời xong hoặc tự đóng do quá 24 giờ). Xem được cả khi đã có kết quả.
+- Khi hết phiên, BE tự chuyển các câu giọng nói thành chữ (mất khoảng vài giây mỗi câu).
+
+**200:**
+
+```json
+{
+  "status": "PROCESSING",
+  "turns": [
+    { "order": 1, "question": "...", "source": "VOICE", "answerText": "Em dùng NestJS...", "transcriptStatus": "DONE" },
+    { "order": 2, "question": "...", "source": "VOICE", "answerText": null, "transcriptStatus": "PENDING" },
+    { "order": 3, "question": "...", "source": "TEXT", "answerText": "Câu gõ tay", "transcriptStatus": "DONE" }
+  ]
+}
+```
+
+| `status`     | FE hiển thị                                                                 |
+| ------------ | --------------------------------------------------------------------------- |
+| `PROCESSING` | "Đang chuyển câu trả lời thành chữ…", gọi lại API khoảng 5 giây/lần          |
+| `READY`      | Hiện toàn bộ câu hỏi + câu trả lời, dừng gọi lại                            |
+
+| `transcriptStatus` của từng câu | FE hiển thị                                      |
+| ------------------------------- | ------------------------------------------------ |
+| `DONE`                          | `answerText`                                     |
+| `PENDING`                       | Đang chuyển thành chữ…                           |
+| `NO_SPEECH`                     | "Không nghe thấy lời nói" (gồm cả câu bỏ trống)  |
+| `FAILED`                        | "Chưa nhận dạng được câu trả lời"                |
+
+**Lỗi:** 403 `FORBIDDEN` (không phải chủ phiên), 404 `INTERVIEW_NOT_FOUND`, 409 `INVALID_STATE` (phiên chưa bắt đầu hoặc đang phỏng vấn).
+
 ---
 
 ## 5. Sự kiện nội bộ BE (`EventEmitter2`)

@@ -51,6 +51,15 @@ export class StorageService {
     this.logger.log(`Uploaded s3://${this.bucket}/${key} (${body.length} bytes)`);
   }
 
+  /** Đọc toàn bộ nội dung file (vd. file ghi âm để nhận dạng giọng nói khi hết phiên). */
+  async getObject(key: string): Promise<Buffer> {
+    const response = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    if (!response.Body) {
+      throw new Error(`S3 object s3://${this.bucket}/${key} has no body`);
+    }
+    return Buffer.from(await response.Body.transformToByteArray());
+  }
+
   async deleteObject(key: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
     this.logger.log(`Deleted s3://${this.bucket}/${key}`);

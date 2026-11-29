@@ -2924,6 +2924,137 @@
         ]
       }
     },
+    "/api/me/interviews/{interviewId}/transcript": {
+      "get": {
+        "description": "Chỉ ứng viên sở hữu phiên, chỉ khi phiên đã nộp (trả lời xong hoặc tự đóng do quá 24 giờ). Xem được cả khi đã có kết quả.\n\n`status = PROCESSING`: còn câu giọng nói đang chuyển thành chữ → FE hiện \"Đang chuyển câu trả lời thành chữ…\" và gọi lại khoảng 5 giây/lần. `status = READY`: đã xong.\n\nTừng câu: `transcriptStatus` DONE → hiện `answerText`; NO_SPEECH → \"Không nghe thấy lời nói\" (gồm cả câu bỏ trống); FAILED → \"Chưa nhận dạng được câu trả lời\".\n\nKhông trả điểm, nhận xét, đề xuất AI. Không có API sửa transcript.",
+        "operationId": "InterviewTranscriptController_getCandidateTranscript",
+        "parameters": [
+          {
+            "name": "interviewId",
+            "required": true,
+            "in": "path",
+            "description": "Mã định danh phiên phỏng vấn (UUID)",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Danh sách câu hỏi và câu trả lời của phiên",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CandidateTranscriptResDto_Output"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "interviewId không đúng định dạng UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu access token hoặc token không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải tài khoản ứng viên, hoặc không phải chủ phiên phỏng vấn",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "Bạn không có quyền truy cập phiên phỏng vấn này",
+                    "value": {
+                      "statusCode": 403,
+                      "message": "Bạn không có quyền truy cập phiên phỏng vấn này",
+                      "code": "FORBIDDEN",
+                      "timestamp": "2026-11-29T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy phiên phỏng vấn",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INTERVIEW_NOT_FOUND": {
+                    "summary": "Không tìm thấy phiên phỏng vấn",
+                    "value": {
+                      "statusCode": 404,
+                      "message": "Không tìm thấy phiên phỏng vấn",
+                      "code": "INTERVIEW_NOT_FOUND",
+                      "timestamp": "2026-11-29T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên chưa bắt đầu hoặc đang phỏng vấn (chưa nộp)",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INVALID_STATE": {
+                    "summary": "Phiên phỏng vấn chưa nộp nên chưa xem lại được câu trả lời",
+                    "value": {
+                      "statusCode": 409,
+                      "message": "Phiên phỏng vấn chưa nộp nên chưa xem lại được câu trả lời",
+                      "code": "INVALID_STATE",
+                      "timestamp": "2026-11-29T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Ứng viên xem lại câu hỏi và câu trả lời của mình sau khi nộp (chỉ đọc, W3-BE-02)",
+        "tags": [
+          "Interviews"
+        ]
+      }
+    },
     "/api/applications/{id}/interview": {
       "get": {
         "description": "Trả danh sách lượt hỏi đáp (kèm nguồn VOICE/TEXT, transcriptStatus, askedAt, answeredAt, durationSec, isEmpty, link presigned audioUrl để nghe lại).\n\nTrả điểm 4 tiêu chí, totalScore, passThreshold, rubricWeights, nhận xét tổng quan, trích dẫn bằng chứng từng tiêu chí, aiRecommendation (PASS/REJECT), quyết định của HR, evaluationError và phase/hạn của phiên.",
@@ -7063,6 +7194,77 @@
         },
         "required": [
           "audioKey"
+        ],
+        "additionalProperties": false
+      },
+      "CandidateTranscriptResDto_Output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROCESSING",
+              "READY"
+            ],
+            "description": "PROCESSING: còn câu giọng nói đang chuyển thành chữ (FE gọi lại ~5 giây/lần) · READY: đã xong (kể cả câu FAILED)"
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Số thứ tự câu hỏi (bắt đầu từ 1)"
+                },
+                "question": {
+                  "type": "string",
+                  "description": "Nội dung câu hỏi"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "VOICE",
+                    "TEXT"
+                  ],
+                  "description": "Cách trả lời: VOICE (giọng nói) hoặc TEXT (gõ chữ)"
+                },
+                "answerText": {
+                  "description": "Câu trả lời: chữ ứng viên gõ (TEXT) hoặc chữ máy nhận dạng (VOICE). null khi chưa có / bỏ trống / không nhận dạng được",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "transcriptStatus": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "DONE",
+                    "NO_SPEECH",
+                    "FAILED",
+                    null
+                  ],
+                  "description": "PENDING: đang chuyển thành chữ · DONE: xong · NO_SPEECH: không nghe thấy lời nói / bỏ trống · FAILED: chưa nhận dạng được",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "order",
+                "question",
+                "source",
+                "answerText",
+                "transcriptStatus"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "turns"
         ],
         "additionalProperties": false
       },
