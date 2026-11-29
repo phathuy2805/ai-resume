@@ -1,0 +1,38 @@
+{
+  "jd": "be",
+  "description": "Trả lời trung bình: cơ bản đúng nhưng chung chung, ít ví dụ, không có số liệu.",
+  "turns": [
+    {
+      "order": 1,
+      "question": "Bạn hãy giải thích sự khác nhau giữa guard, interceptor và pipe trong NestJS?",
+      "type": "TECHNICAL",
+      "targetSkill": "NestJS",
+      "answer": "guard là để kiểm tra quyền truy cập còn interceptor thì dùng để xử lý trước và sau khi gọi hàm pipe thì dùng để validate dữ liệu em thường dùng guard cho phần đăng nhập",
+      "source": "VOICE"
+    },
+    {
+      "order": 2,
+      "question": "Khi một truy vấn PostgreSQL chạy chậm, bạn sẽ phân tích và tối ưu như thế nào?",
+      "type": "TECHNICAL",
+      "targetSkill": "PostgreSQL",
+      "answer": "Mình sẽ thêm index cho các cột hay dùng trong WHERE và xem lại câu query có join nhiều bảng không. Có thể dùng EXPLAIN để xem query chạy thế nào.",
+      "source": "TEXT"
+    },
+    {
+      "order": 3,
+      "question": "Hãy kể về một dự án bạn đã dùng hàng đợi hoặc cache để xử lý tác vụ nặng.",
+      "type": "EXPERIENCE",
+      "targetSkill": "Redis",
+      "answer": "Trong dự án thực tập mình có dùng Redis để cache danh sách sản phẩm cho nhanh hơn. Mình đặt thời gian hết hạn cho cache, khi sản phẩm thay đổi thì xóa cache.",
+      "source": "TEXT"
+    },
+    {
+      "order": 4,
+      "question": "Nếu bản deploy mới bằng Docker làm API lỗi trên production, bạn sẽ xử lý ra sao?",
+      "type": "SITUATIONAL",
+      "targetSkill": "Docker",
+      "answer": "em sẽ xem log để biết lỗi gì rồi sửa lại code sau đó build lại image và deploy lại",
+      "source": "VOICE"
+    }
+  ]
+}

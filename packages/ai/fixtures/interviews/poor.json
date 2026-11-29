@@ -1,0 +1,38 @@
+{
+  "jd": "be",
+  "description": "Trả lời kém: một câu sai kiến thức, một câu rất ngắn, một câu bỏ trống (NO_SPEECH), một câu lạc đề.",
+  "turns": [
+    {
+      "order": 1,
+      "question": "Bạn hãy giải thích sự khác nhau giữa guard, interceptor và pipe trong NestJS?",
+      "type": "TECHNICAL",
+      "targetSkill": "NestJS",
+      "answer": "Guard với interceptor là một, đều để viết API thôi.",
+      "source": "TEXT"
+    },
+    {
+      "order": 2,
+      "question": "Khi một truy vấn PostgreSQL chạy chậm, bạn sẽ phân tích và tối ưu như thế nào?",
+      "type": "TECHNICAL",
+      "targetSkill": "PostgreSQL",
+      "answer": "thêm ram cho server",
+      "source": "VOICE"
+    },
+    {
+      "order": 3,
+      "question": "Hãy kể về một dự án bạn đã dùng hàng đợi hoặc cache để xử lý tác vụ nặng.",
+      "type": "EXPERIENCE",
+      "targetSkill": "Redis",
+      "answer": null,
+      "source": "VOICE"
+    },
+    {
+      "order": 4,
+      "question": "Nếu bản deploy mới bằng Docker làm API lỗi trên production, bạn sẽ xử lý ra sao?",
+      "type": "SITUATIONAL",
+      "targetSkill": "Docker",
+      "answer": "Em chưa làm Docker nhiều nhưng em nghĩ là sẽ báo cho trưởng nhóm, em thích làm việc nhóm và học hỏi nhanh.",
+      "source": "TEXT"
+    }
+  ]
+}

@@ -23,6 +23,9 @@
 //   npm run try -w packages/ai -- questions cv_be_06.pdf [...]   # CV chỉ định, ghép JD theo labels.csv
 //   npm run try -w packages/ai -- transcribe   # transcribe() trên file ghi âm trong fixtures/audio (W3-BE-02)
 //   npm run try -w packages/ai -- transcribe ./my-audio [file.wav ...]   # file hoặc thư mục chỉ định
+//   npm run try -w packages/ai -- interview    # evaluateInterview 3 lần trên 3 phiên mẫu tốt / trung bình / kém (W3-AI-02)
+//   npm run try -w packages/ai -- interview good [1]   # phiên chỉ định, số lần chạy
+//   npm run try -w packages/ai -- feedback-cv  # generateFeedback chỉ có vòng CV (không phỏng vấn) trên 2 CV bị loại (W3-AI-02)
 //
 // Chỉ chỉnh prompt dựa trên tập dev. "parse-cv all" chỉ dùng để xác nhận sau khi đã chốt prompt.
 // Nghỉ giữa các lần gọi Gemini: TRY_DELAY_MS (mặc định 2000) để không vượt quota.
@@ -43,8 +46,11 @@ import {
   embedCv,
   embedJd,
   embedText,
+  evaluateInterview,
   extractCvText,
+  generateFeedback,
   generateQuestionPlan,
+  InterviewEvaluationStepError,
   isSttError,
   scoreCv,
   screenCv,
@@ -1183,6 +1189,178 @@ async function transcribeDemo() {
   if (failedChecks > 0) process.exitCode = 1;
 }
 
+// ── Demo interview / feedback-cv: đánh giá phỏng vấn + phản hồi ứng viên (W3-AI-02) ──
+
+const INTERVIEW_DIR = path.join(FIXTURES_DIR, 'interviews');
+const INTERVIEW_SESSIONS = ['good', 'average', 'poor'];
+/** Dấu hiệu lộ điểm trong phản hồi cho ứng viên (giống containsScoreLeak của package, rút gọn). */
+const FEEDBACK_LEAK =
+  /\d+\s*\/\s*10|\d+\s*%|\d+\s*điểm(?!\s*(?:mạnh|yếu|cần))|ngưỡng|\b(?:PASS|REJECT)\b|ứng viên khác/i;
+
+function printFeedback(feedback) {
+  for (const [label, items] of [
+    ['Điểm mạnh', feedback.strengths],
+    ['Cần cải thiện', feedback.improvements],
+    ['Gợi ý', feedback.suggestions],
+  ]) {
+    console.log(`   ${label}:`);
+    for (const item of items) console.log(`     - ${item}`);
+  }
+  const all = [...feedback.strengths, ...feedback.improvements, ...feedback.suggestions];
+  const words = all.join(' ').split(/\s+/).filter(Boolean).length;
+  check(!all.some((item) => FEEDBACK_LEAK.test(item)), 'phản hồi không lộ điểm / ngưỡng / đề xuất');
+  check(words <= 220, 'phản hồi khoảng 200 từ trở xuống', `${words} từ`);
+  check(
+    all.every((item) => !/ứng viên/i.test(item)),
+    'xưng "bạn", không gọi "ứng viên"',
+  );
+}
+
+async function interviewDemo() {
+  const delayMs = Number(process.env.TRY_DELAY_MS ?? 2000);
+  const args = process.argv.slice(3);
+  const names = args[0] && !/^\d+$/.test(args[0]) ? [args[0]] : INTERVIEW_SESSIONS;
+  const runs = Number(args.find((arg) => /^\d+$/.test(arg)) ?? 3);
+
+  const sessions = names.map((name) => ({
+    name,
+    ...JSON.parse(readFileSync(path.join(INTERVIEW_DIR, `${name}.json`), 'utf8')),
+  }));
+  const jds = {};
+  for (const jdName of new Set(sessions.map((session) => session.jd))) {
+    const jd = readFixtureJd(jdName);
+    const parsedJd = await parseJd(ai, {
+      title: jd.title,
+      description: descriptionOf(jd),
+      requiredSkills: jd.requiredSkills,
+      preferredSkills: jd.preferredSkills,
+      minYearsExperience: jd.minYearsExperience,
+      level: jd.level,
+    });
+    jds[jdName] = { title: jd.title, weights: jd.rubricWeights, parsedJd };
+    await sleep(delayMs);
+  }
+
+  const averages = {};
+  for (const session of sessions) {
+    const jd = jds[session.jd];
+    console.log(`\n── ${session.name}: ${session.description}`);
+    const totals = [];
+    for (let run = 1; run <= runs; run++) {
+      if (run > 1) await sleep(delayMs);
+      const warnings = [];
+      const logger = { log() {}, error: console.error, warn: (message) => warnings.push(message) };
+      let result;
+      try {
+        result = await evaluateInterview(
+          ai,
+          {
+            turns: session.turns,
+            parsedJd: jd.parsedJd,
+            weights: jd.weights,
+            jobTitle: jd.title,
+            screening: null,
+          },
+          { logger },
+        );
+      } catch (error) {
+        if (!(error instanceof InterviewEvaluationStepError)) throw error;
+        console.error(`✗ ${session.name}: ${error.message}`);
+        throw isAiError(error.cause) ? error.cause : error;
+      }
+      const { score, feedback, timings } = result;
+      totals.push(score.total);
+      const c = score.criteria;
+      console.log(
+        `   Lần ${run}: tổng ${score.total} | T ${c.technical.score} C ${c.communication.score} ` +
+          `R ${c.relevance.score} E ${c.evidence.score} | ${timings.scoreMs} + ${timings.feedbackMs} ms` +
+          (warnings.length ? ` | ${warnings.join('; ')}` : ''),
+      );
+      if (run === 1) {
+        for (const key of ['technical', 'communication', 'relevance', 'evidence']) {
+          console.log(`   ${key}: ${c[key].comment}`);
+          for (const quote of c[key].quotes) console.log(`     « ${quote} »`);
+        }
+        console.log(`   Tóm tắt cho HR: ${score.summary}`);
+        printFeedback(feedback);
+      }
+    }
+    const spread = Math.max(...totals) - Math.min(...totals);
+    averages[session.name] = average(totals);
+    if (runs > 1) {
+      check(spread <= 10, `${runs} lần chạy chênh không quá ±5`, `${totals.join(' / ')} (lệch ${spread})`);
+    }
+  }
+
+  if (INTERVIEW_SESSIONS.every((name) => name in averages)) {
+    const { good, average: mid, poor } = averages;
+    console.log(
+      `\n── Điểm trung bình: tốt ${good.toFixed(1)} | trung bình ${mid.toFixed(1)} | kém ${poor.toFixed(1)}`,
+    );
+    check(good > mid && mid > poor, 'xếp đúng thứ tự tốt > trung bình > kém');
+  }
+  if (failedChecks > 0) process.exitCode = 1;
+}
+
+/** 2 CV bị loại ở vòng CV với JD_BE: thiếu NestJS (gần ngưỡng) và frontend thiếu nhiều kỹ năng. */
+const FEEDBACK_CV_PAIRS = [
+  ['cv_be_05.pdf', 'JD_BE'],
+  ['cv_be_08.pdf', 'JD_BE'],
+];
+
+async function feedbackCvDemo() {
+  if (!process.env.GEMINI_MODEL_EMBEDDING?.trim()) {
+    console.error('✗ Thiếu GEMINI_MODEL_EMBEDDING (vd. gemini-embedding-001) trong packages/ai/.env');
+    process.exitCode = 1;
+    return;
+  }
+  const delayMs = Number(process.env.TRY_DELAY_MS ?? 2000);
+  const labels = readLabels();
+  const jds = {};
+
+  for (const [i, [file, jdId]] of FEEDBACK_CV_PAIRS.entries()) {
+    if (i > 0) await sleep(delayMs);
+    const jdName = jdNameOf(jdId);
+    jds[jdName] ??= await prepareFixtureJd(jdName);
+    const jd = jds[jdName];
+    const row = labels.find((item) => item.cv_file === file && item.jd_id === jdId);
+    const bytes = new Uint8Array(readFileSync(path.join(FIXTURES_DIR, 'cvs', file)));
+    const { text: cvText } = await extractCvText(bytes, { logger: quietLogger });
+    const screening = await screenCv(
+      ai,
+      { cvText, parsedJd: jd.parsedJd, jdEmbedding: jd.jdEmbedding },
+      { referenceDate: FIXTURE_REFERENCE_DATE, logger: quietLogger },
+    );
+    await sleep(delayMs);
+
+    const started = Date.now();
+    const feedback = await generateFeedback(ai, {
+      screening: { breakdown: screening.breakdown, explanation: screening.explanation },
+      parsedJd: jd.parsedJd,
+      jobTitle: readFixtureJd(jdName).title,
+    });
+    console.log(
+      `\n── ${file} ↔ ${jdId} (${row?.label ?? '?'}): vòng CV ${screening.total} điểm, phản hồi ${Date.now() - started} ms`,
+    );
+    printFeedback(feedback);
+
+    // Không chép nguyên văn nhận xét viết cho HR
+    const hrTexts = [
+      screening.explanation.summary,
+      ...screening.explanation.strengths.map((item) => item.point),
+      ...screening.explanation.gaps.map((item) => item.note),
+    ].map((text) => text.toLowerCase().replace(/[.!?]+$/, '').trim());
+    const items = [...feedback.strengths, ...feedback.improvements, ...feedback.suggestions].map(
+      (item) => item.toLowerCase(),
+    );
+    check(
+      !items.some((item) => hrTexts.some((hr) => hr.length > 20 && item.includes(hr))),
+      'không chép nguyên văn explanation của vòng CV',
+    );
+  }
+  if (failedChecks > 0) process.exitCode = 1;
+}
+
 const demos = {
   text: () => ai.generateText('Trả lời trong 1 câu: thủ đô của Việt Nam là gì?'),
   structured: () =>
@@ -1199,6 +1377,8 @@ const demos = {
   screen: screenDemo,
   questions: questionsDemo,
   transcribe: transcribeDemo,
+  interview: interviewDemo,
+  'feedback-cv': feedbackCvDemo,
 };
 
 /** Gợi ý cách xử lý cho các lỗi hay gặp khi chạy thử. */

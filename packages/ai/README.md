@@ -535,6 +535,120 @@ try {
 - Mới thử bằng giọng máy (Windows TTS, tiếng Anh). **Còn phải thử ≥ 5 đoạn ghi âm giọng thật tiếng Việt**, rồi ghi
   lỗi hay gặp vào đây.
 
+## Đánh giá phỏng vấn (`evaluateInterview`, `generateFeedback`)
+
+BE gọi `evaluateInterview` **1 lần** cho mỗi phiên, sau khi `transcribeSession` nhận dạng xong (W3-BE-03).
+Hàm này chạy lần lượt `scoreInterview` (chấm 4 tiêu chí) rồi `generateFeedback` (viết phản hồi cho ứng viên), tức khoảng 2 lần gọi Gemini.
+
+```ts
+import { evaluateInterview, InterviewEvaluationStepError } from '@hireflow/ai';
+
+const { score, feedback, timings } = await evaluateInterview(
+  ai,
+  {
+    turns: session.turns.map((turn) => ({
+      order: turn.orderIndex,
+      question: turn.question,
+      type: turn.questionType, // TECHNICAL / SITUATIONAL / EXPERIENCE
+      targetSkill: turn.targetSkill,
+      answer: isEmpty ? null : turn.answerText, // null = bỏ trống (gồm NO_SPEECH, câu bỏ dở khi quá hạn 24 giờ)
+      source: turn.source, // 'VOICE' | 'TEXT'
+    })),
+    parsedJd: job.parsedJd,
+    weights: job.rubricWeights, // { technical, communication, relevance, evidence }, tổng 100; mặc định 40-20-20-20
+    jobTitle: job.title, // không bắt buộc
+    screening: { breakdown, explanation }, // ScreeningResult; null nếu không có
+  },
+  { logger: new Logger('AI') }, // không bắt buộc; còn nhận timeoutMs, maxRetries
+);
+```
+
+```ts
+// InterviewEvaluation
+{
+  score: {
+    criteria: {
+      technical:     { score: 8, comment: 'Ứng viên…', quotes: ['…'] }, // score 0–10 nguyên, quotes 0–2 đã kiểm chứng
+      communication: { score, comment, quotes },
+      relevance:     { score, comment, quotes },
+      evidence:      { score, comment, quotes },
+    },
+    total: 74,        // 0–100 nguyên, tính bằng code theo trọng số
+    summary: '…',     // 2–3 câu cho HR
+  },
+  feedback: { strengths: string[], improvements: string[], suggestions: string[] }, // viết cho ứng viên
+  timings: { scoreMs, feedbackMs, totalMs },
+}
+```
+
+**BE lưu vào `InterviewResult`** (đã làm ở `DefaultInterviewEvaluatorService`, `apps/api`):
+
+| Cột                                                                  | Lấy từ                                   |
+| -------------------------------------------------------------------- | ---------------------------------------- |
+| `technicalScore`, `communicationScore`, `relevanceScore`, `evidenceScore` | `criteria.xxx.score × 10` (0–100)        |
+| `totalScore`                                                         | `score.total`, so với `INTERVIEW_PASS_THRESHOLD` để ra PASS / REJECT (BE làm) |
+| `feedbackSummary`                                                    | `score.summary`                          |
+| `evidenceQuotes`                                                     | `{ xxx: { comment, quotes } }` cho 4 tiêu chí |
+| `candidateFeedback`                                                  | `feedback`                               |
+
+- **Chấm (`scoreInterview`):**
+  - Prompt có rubric từng mức (0–3 / 4–6 / 7–8 / 9–10) cho 4 tiêu chí:
+    - Chuyên môn: kiến thức đúng và sâu so với JD.
+    - Giao tiếp: rõ ràng, có cấu trúc, đúng trọng tâm.
+    - Mức độ phù hợp: kinh nghiệm và cách xử lý tình huống khớp vị trí.
+    - Bằng chứng: có ví dụ, dự án, số liệu cụ thể.
+  - Temperature 0.
+  - Câu `[VOICE]` là transcript máy, **không trừ điểm lỗi chính tả / nhận dạng**.
+  - Câu bỏ trống được đánh dấu `(no answer)`, câu dưới 5 từ đánh dấu `(very short)`. Các câu này kéo điểm xuống và được nêu trong nhận xét.
+- **Bằng chứng:** trích dẫn phải xuất hiện nguyên văn trong **một** câu trả lời. Dùng lại `verifyQuote` của W2-AI-03, so từng câu, không ghép câu này với câu khác. Không khớp thì bỏ, trùng thì bỏ, mỗi tiêu chí tối đa 2. Log chỉ ghi số trích dẫn bị bỏ, không ghi nội dung.
+- **Điểm tổng:** `round(Σ điểm × 10 × trọng số / 100)`. Gemini không tự cộng. Trọng số sai (âm, tổng ≠ 100) → `AiConfigError`, không gọi Gemini.
+- **Phiên bỏ trống hết** (kể cả phiên tự kết thúc khi chưa trả lời câu nào): không gọi Gemini, trả 0 điểm kèm nhận xét "không trả lời câu hỏi nào".
+- **Lỗi:** `InterviewEvaluationStepError` với `step = 'SCORE' | 'FEEDBACK'`, `cause` là lỗi gốc. `message` không chứa câu trả lời nên BE lưu thẳng vào `Interview.evaluationError`.
+
+### Phản hồi cho ứng viên (`generateFeedback`)
+
+Dùng chung cho 2 vòng. Sau phỏng vấn, `evaluateInterview` tự gọi hàm này. Khi **ứng viên bị loại ở vòng CV** (W3-BE-04), BE gọi riêng và **không truyền `interviewScore`**:
+
+```ts
+import { generateFeedback } from '@hireflow/ai';
+
+const feedback = await generateFeedback(ai, {
+  screening: { breakdown: screening.breakdown, explanation: screening.explanation },
+  parsedJd: job.parsedJd,
+  jobTitle: job.title,
+});
+// → Application.candidateFeedback { strengths, improvements, suggestions }
+```
+
+- **Nội dung:** 2–3 điểm mạnh, 1–3 điểm cần cải thiện, 2–3 gợi ý luyện tập cụ thể. Tiếng Việt, xưng "bạn", khích lệ, tổng khoảng 200 từ. Temperature 0.2.
+- **Không lộ điểm:**
+  - Prompt chỉ đưa dữ kiện: kỹ năng khớp / thiếu, nhận xét, và mức "strong / average / weak" của từng tiêu chí. Prompt **không có con số điểm**, ngưỡng hay đề xuất AI.
+  - Code kiểm tra lại từng ý (`containsScoreLeak`: "7/10", "80%", "8 điểm", "ngưỡng", PASS/REJECT, "ứng viên khác"; "2 điểm mạnh" không tính).
+  - Code cũng phát hiện ý **chép nguyên văn** nhận xét viết cho HR (câu từ 6 từ trở lên).
+  - Gặp một trong hai lỗi trên → gọi lại 1 lần. Lần 2 vẫn lỗi thì bỏ các ý đó và ghi log.
+- **Lỗi:**
+  - Không có cả `screening` lẫn `interviewScore` → `RangeError`.
+  - Sau khi lọc không còn điểm mạnh và gợi ý nào → `AiInvalidResponseError` (BE dùng phản hồi dự phòng, W3-BE-04).
+  - Quá 200 từ chỉ ghi log `warn`.
+
+### Kết quả chạy thử (W3-AI-02)
+
+`npm run try -w packages/ai -- interview` trên 3 phiên mẫu `fixtures/interviews/` (JD Backend, 4 câu, có cả VOICE / TEXT),
+mỗi phiên chạy 3 lần (`gemini-3.5-flash-lite`):
+
+| Phiên     | Mô tả                                              | Điểm tổng 3 lần | Lệch |
+| --------- | -------------------------------------------------- | --------------- | ---- |
+| `good`    | Đúng, sâu, có dự án và số liệu                     | 90 / 90 / 88    | 2    |
+| `average` | Cơ bản đúng nhưng chung chung, không có số liệu    | 58 / 60 / 60    | 2    |
+| `poor`    | Sai kiến thức, rất ngắn, bỏ trống, lạc đề          | 14 / 16 / 16    | 2    |
+
+- Xếp đúng thứ tự tốt > trung bình > kém. Mỗi phiên lệch ≤ 2 điểm, trong khi yêu cầu là ±5.
+- Câu VOICE viết thường, không dấu câu vẫn được 9/10 ở tiêu chí giao tiếp (phiên `good`), tức là không bị trừ điểm vì lỗi nhận dạng.
+- Mỗi lượt chạy chỉ có 0–1/7 trích dẫn bị bỏ vì không khớp nguyên văn.
+- Thời gian: chấm khoảng 1,6–2,1 s (~1.000–1.300 token vào), phản hồi khoảng 1,2–1,6 s. Phản hồi dài 120–160 từ, không lộ điểm, xưng "bạn".
+- `feedback-cv` (chỉ có vòng CV): chạy trên `cv_be_05` (thiếu NestJS) và `cv_be_08` (frontend, thiếu nhiều kỹ năng). Phản hồi nêu đúng kỹ năng còn thiếu, gợi ý cụ thể, không lộ điểm, không chép nguyên văn explanation.
+- Free tier: chạy cả 3 phiên × 3 lần liên tục bị 429. Đặt `TRY_DELAY_MS=15000` hoặc chạy từng phiên (`interview poor 3`).
+
 ## Scripts
 
 Chạy từ thư mục gốc repo:
@@ -560,6 +674,8 @@ Chạy từ thư mục gốc repo:
 | `npm run try -w packages/ai -- screen [dev \| <cv...>]` | `screenCv` trên 3 cặp dev (phù hợp / borderline / khác ngành); `dev`: 13 cặp tập dev; hoặc CV chỉ định (ghép JD theo `labels.csv`). In giải thích, tự kiểm tra 2–4 điểm mạnh, `gaps` khớp `breakdown`, không lộ thông tin cá nhân |
 | `npm run try -w packages/ai -- questions [<cv...>]` | `generateQuestionPlan` trên 3 cặp dev (5 / 4 / 3 câu) hoặc CV chỉ định (ghép JD theo `labels.csv`). In câu hỏi, tự kiểm tra đúng số câu, order, dưới 30 từ, có câu về kỹ năng còn thiếu, có câu EXPERIENCE, không hỏi thông tin cá nhân |
 | `npm run try -w packages/ai -- transcribe [<file\|thư mục...>]` | `transcribe` trên file ghi âm (mặc định `fixtures/audio/`, đã gitignore). In transcript, thời gian, độ dài WAV; file `<tên>.txt` cùng tên (câu đã đọc) → tính tỷ lệ lỗi theo từ (WER). Có kiểm tra 1 phút audio < 10 giây |
+| `npm run try -w packages/ai -- interview [good\|average\|poor] [số lần]` | `evaluateInterview` trên phiên mẫu `fixtures/interviews/` (mặc định cả 3 phiên × 3 lần). In điểm 4 tiêu chí, nhận xét, trích dẫn, phản hồi. Tự kiểm tra lệch ≤ ±5, thứ tự tốt > trung bình > kém, phản hồi không lộ điểm, ≤ ~200 từ, xưng "bạn" |
+| `npm run try -w packages/ai -- feedback-cv` | `screenCv` + `generateFeedback` không có phỏng vấn trên 2 CV bị loại (`cv_be_05`, `cv_be_08` ↔ JD_BE). Kiểm tra không lộ điểm, không chép nguyên văn explanation |
 | `npm run eval -w packages/ai` | Chạy đánh giá độ chính xác trên 40 cặp `fixtures/labels.csv` + đo độ ổn định 5 CV × 3 lần (có cache trung gian `.cache/eval-cache.json` để resume khi gặp giới hạn quota), xuất `eval/results.md` và `eval/results.json` |
 
 `npm run try` đọc `packages/ai/.env`: copy từ `.env.example` rồi điền `GEMINI_API_KEY` và `GEMINI_MODEL_TEXT` (demo `embed` và `score` cần thêm `GEMINI_MODEL_EMBEDDING`). Free tier dễ chạm giới hạn số lần gọi mỗi phút:
