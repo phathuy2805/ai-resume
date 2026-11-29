@@ -69,10 +69,10 @@ describe('useInterviewSocket', () => {
         email: 'candidate@example.com',
         fullName: 'Candidate',
         role: 'CANDIDATE',
+        createdAt: '2026-01-01',
         phone: null,
         bio: null,
         avatarUrl: null,
-        createdAt: '2026-01-01',
       },
     });
     const { unmount } = renderHook(() => useInterviewSocket({ interviewId: 'iv-1' }));
@@ -132,7 +132,6 @@ describe('useInterviewSocket', () => {
     });
     unmount();
   });
-
   it('gửi interview:answer { turnId, source: VOICE } không có text và cập nhật optimistic answeredTurns', () => {
     const { result, unmount } = renderHook(() => useInterviewSocket({ interviewId: 'iv-1' }));
     act(() => {

@@ -258,27 +258,20 @@ describe('InterviewRoomPage', () => {
     expect(screen.queryByRole('button', { name: /Nghe lại/ })).toBeNull();
   });
 
-  it('renders submitted interview transcript with NO_SPEECH, FAILED and PENDING fallbacks', () => {
+  it('renders submitted interview transcript and no-speech fallback', () => {
     pageMocks.socketResult = {
       ...pageMocks.socketResult,
       state: makeState('SUBMITTED'),
       transcriptResult: {
         data: {
-          transcriptStatus: 'COMPLETED',
+          status: 'READY',
           turns: [
             {
-              turnId: 'turn-1',
               order: 1,
               question: 'Bạn hãy giới thiệu.',
+              source: 'VOICE',
               answerText: null,
-              transcriptStatus: 'COMPLETED',
-            },
-            {
-              turnId: 'turn-2',
-              order: 2,
-              question: 'Kinh nghiệm NestJS?',
-              answerText: null,
-              transcriptStatus: 'FAILED',
+              transcriptStatus: 'NO_SPEECH',
             },
           ],
         },
@@ -290,10 +283,9 @@ describe('InterviewRoomPage', () => {
     renderPage();
     expect(screen.getByText('Bạn đã hoàn thành phỏng vấn')).toBeDefined();
     expect(screen.getByText('Không nghe thấy lời nói')).toBeDefined();
-    expect(screen.getByText('Chưa nhận dạng được câu trả lời')).toBeDefined();
   });
 
-  it('falls back to answeredTurns when transcript endpoint returns 404', () => {
+  it('falls back to the socket state when transcript endpoint fails', () => {
     pageMocks.socketResult = {
       ...pageMocks.socketResult,
       state: makeState('SUBMITTED', {
@@ -318,8 +310,34 @@ describe('InterviewRoomPage', () => {
       },
     };
     renderPage();
-    expect(screen.getByText(/API transcript chưa khả dụng/)).toBeDefined();
+    expect(screen.getByText(/Không tải được transcript từ API/)).toBeDefined();
     expect(screen.getByText('Tôi là ứng viên.')).toBeDefined();
+  });
+
+  it('shows when a voice answer could not be recognized', () => {
+    pageMocks.socketResult = {
+      ...pageMocks.socketResult,
+      state: makeState('SUBMITTED'),
+      transcriptResult: {
+        data: {
+          status: 'READY',
+          turns: [
+            {
+              order: 1,
+              question: 'Bạn hãy giới thiệu.',
+              source: 'VOICE',
+              answerText: null,
+              transcriptStatus: 'FAILED',
+            },
+          ],
+        },
+        isPending: false,
+        isError: false,
+        isNotFound: false,
+      },
+    };
+    renderPage();
+    expect(screen.getByText('Chưa nhận dạng được câu trả lời')).toBeDefined();
   });
 
   it('shows a clear expired state', () => {

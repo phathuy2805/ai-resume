@@ -4,20 +4,20 @@ import { ApiError, type ApiResponse } from '@/types/api';
 import type { UploadTurnAudioOptions, UploadTurnAudioResult } from '@/types/interviews';
 import { unwrap } from './response';
 
-export type TranscriptStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
-export type TranscriptTurnStatus = 'PENDING' | 'COMPLETED' | 'NO_SPEECH' | 'FAILED';
+export type CandidateTranscriptStatus = 'PROCESSING' | 'READY';
+export type TurnTranscriptStatus = 'PENDING' | 'DONE' | 'NO_SPEECH' | 'FAILED';
+export type AnswerSource = 'VOICE' | 'TEXT';
 
 export interface InterviewTranscriptTurn {
-  turnId: string;
   order: number;
   question: string;
-  source?: 'VOICE' | 'TEXT';
+  source: AnswerSource;
   answerText: string | null;
-  transcriptStatus: TranscriptTurnStatus;
+  transcriptStatus: TurnTranscriptStatus | null;
 }
 
 export interface InterviewTranscript {
-  transcriptStatus: TranscriptStatus;
+  status: CandidateTranscriptStatus;
   turns: InterviewTranscriptTurn[];
 }
 
@@ -25,37 +25,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function normalizeTopTranscriptStatus(value: Record<string, unknown>): TranscriptStatus | null {
-  if (value.status === 'PROCESSING') return 'PROCESSING';
-  if (value.status === 'READY') return 'COMPLETED';
-  if (
-    typeof value.transcriptStatus === 'string' &&
-    ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'].includes(value.transcriptStatus)
-  ) {
-    return value.transcriptStatus as TranscriptStatus;
-  }
-  return null;
+function isCandidateTranscriptStatus(value: unknown): value is CandidateTranscriptStatus {
+  return value === 'PROCESSING' || value === 'READY';
 }
 
-function normalizeTurnTranscriptStatus(raw: unknown): TranscriptTurnStatus | null {
-  if (raw === null || raw === 'PENDING' || raw === 'PROCESSING') return 'PENDING';
-  if (raw === 'DONE' || raw === 'COMPLETED') return 'COMPLETED';
-  if (raw === 'NO_SPEECH') return 'NO_SPEECH';
-  if (raw === 'FAILED') return 'FAILED';
-  return null;
+function isTurnTranscriptStatus(value: unknown): value is TurnTranscriptStatus {
+  return value === 'PENDING' || value === 'DONE' || value === 'NO_SPEECH' || value === 'FAILED';
 }
 
-/**
- * Chuẩn hóa response từ `GET /api/me/interviews/:interviewId/transcript` (W3-BE-02).
- * Hỗ trợ đồng thời format `{ status: 'PROCESSING'|'READY', turns }` của W3-BE-02 và format cũ của W3-FE-01.
- */
 export function mapInterviewTranscript(value: unknown): InterviewTranscript {
-  if (!isRecord(value) || !Array.isArray(value.turns)) {
-    throw new ApiError('Response transcript không đúng cấu trúc API.', { kind: 'contract' });
-  }
-
-  const transcriptStatus = normalizeTopTranscriptStatus(value);
-  if (!transcriptStatus) {
+  if (
+    !isRecord(value) ||
+    !isCandidateTranscriptStatus(value.status) ||
+    !Array.isArray(value.turns)
+  ) {
     throw new ApiError('Response transcript không đúng cấu trúc API.', { kind: 'contract' });
   }
 
@@ -63,29 +46,26 @@ export function mapInterviewTranscript(value: unknown): InterviewTranscript {
     if (
       !isRecord(turn) ||
       typeof turn.order !== 'number' ||
+      !Number.isInteger(turn.order) ||
       typeof turn.question !== 'string' ||
-      (turn.answerText !== null && typeof turn.answerText !== 'string')
+      (turn.source !== 'VOICE' && turn.source !== 'TEXT') ||
+      (turn.answerText !== null && typeof turn.answerText !== 'string') ||
+      (turn.transcriptStatus !== null && !isTurnTranscriptStatus(turn.transcriptStatus))
     ) {
       throw new ApiError('Một lượt transcript không đúng cấu trúc API.', { kind: 'contract' });
     }
 
-    const mappedStatus = normalizeTurnTranscriptStatus(turn.transcriptStatus);
-    if (!mappedStatus) {
-      throw new ApiError('Một lượt transcript không đúng cấu trúc API.', { kind: 'contract' });
-    }
-
     return {
-      turnId: typeof turn.turnId === 'string' ? turn.turnId : `turn-${turn.order}`,
       order: turn.order,
       question: turn.question,
-      source: turn.source === 'VOICE' || turn.source === 'TEXT' ? turn.source : undefined,
+      source: turn.source,
       answerText: turn.answerText,
-      transcriptStatus: mappedStatus,
+      transcriptStatus: turn.transcriptStatus,
     };
   });
 
   return {
-    transcriptStatus,
+    status: value.status,
     turns: turns.sort((a, b) => a.order - b.order),
   };
 }

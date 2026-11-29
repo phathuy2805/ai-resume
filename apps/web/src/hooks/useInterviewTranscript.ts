@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { getInterviewTranscript } from '@/api/interviews';
+import { getInterviewTranscript, type CandidateTranscriptStatus } from '@/api/interviews';
 import { queryKeys } from '@/api/queryKeys';
 import { toApiError } from '@/lib/apiError';
 
 export function interviewTranscriptRefetchInterval(
-  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | undefined,
+  status: CandidateTranscriptStatus | undefined,
 ): number | false {
-  return status === 'PENDING' || status === 'PROCESSING' ? 5000 : false;
+  return status === 'PROCESSING' ? 5000 : false;
 }
 
 export function useInterviewTranscript(interviewId: string, enabled: boolean) {
@@ -14,8 +14,7 @@ export function useInterviewTranscript(interviewId: string, enabled: boolean) {
     queryKey: queryKeys.interviews.transcript(interviewId),
     queryFn: ({ signal }) => getInterviewTranscript(interviewId, signal),
     enabled: Boolean(interviewId) && enabled,
-    refetchInterval: (current) =>
-      interviewTranscriptRefetchInterval(current.state.data?.transcriptStatus),
+    refetchInterval: (current) => interviewTranscriptRefetchInterval(current.state.data?.status),
     meta: { errorMode: 'local' },
   });
 

@@ -72,8 +72,8 @@ export const router = createBrowserRouter([
         children: [
           { path: 'applications', element: <CandidateApplicationsPage /> },
           { path: 'applications/:id/feedback', element: <CandidateFeedbackPlaceholderPage /> },
-          { path: 'interviews/:interviewId', element: <InterviewRoomPage /> },
           { path: 'account', element: <ProfilePage /> },
+          { path: 'interviews/:interviewId', element: <InterviewRoomPage /> },
         ],
       },
     ],

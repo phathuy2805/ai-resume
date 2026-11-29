@@ -9,22 +9,22 @@ import {
   uploadTurnAudio,
 } from './interviews';
 
-const legacyTranscript = {
-  transcriptStatus: 'COMPLETED',
+const transcript = {
+  status: 'READY',
   turns: [
     {
-      turnId: 'turn-2',
       order: 2,
       question: 'Câu hỏi hai',
+      source: 'VOICE',
       answerText: null,
-      transcriptStatus: 'COMPLETED',
+      transcriptStatus: 'NO_SPEECH',
     },
     {
-      turnId: 'turn-1',
       order: 1,
       question: 'Câu hỏi một',
+      source: 'TEXT',
       answerText: 'Trả lời chữ',
-      transcriptStatus: 'COMPLETED',
+      transcriptStatus: 'DONE',
     },
   ],
 };
@@ -36,91 +36,47 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('interview transcript & audio API', () => {
-  it('maps and orders transcript turns by question order', () => {
-    expect(mapInterviewTranscript(legacyTranscript).turns.map((turn) => turn.order)).toEqual([
-      1, 2,
-    ]);
-  });
-
-  it('chuẩn hóa đúng response thật từ W3-BE-02 (status PROCESSING/READY và NO_SPEECH/FAILED)', () => {
-    const processing = mapInterviewTranscript({
-      status: 'PROCESSING',
-      turns: [
-        {
-          order: 1,
-          question: 'Câu 1',
-          source: 'VOICE',
-          answerText: null,
-          transcriptStatus: 'PENDING',
-        },
-        {
-          order: 2,
-          question: 'Câu 2',
-          source: 'TEXT',
-          answerText: 'Trả lời chữ',
-          transcriptStatus: 'DONE',
-        },
-      ],
-    });
-    expect(processing.transcriptStatus).toBe('PROCESSING');
-    expect(processing.turns).toEqual([
-      {
-        turnId: 'turn-1',
-        order: 1,
-        question: 'Câu 1',
-        source: 'VOICE',
-        answerText: null,
-        transcriptStatus: 'PENDING',
-      },
-      {
-        turnId: 'turn-2',
-        order: 2,
-        question: 'Câu 2',
-        source: 'TEXT',
-        answerText: 'Trả lời chữ',
-        transcriptStatus: 'COMPLETED',
-      },
-    ]);
-
-    const ready = mapInterviewTranscript({
+describe('interview transcript API', () => {
+  it('maps the backend response shape and orders transcript turns by question order', () => {
+    expect(mapInterviewTranscript(transcript)).toEqual({
       status: 'READY',
       turns: [
         {
           order: 1,
-          question: 'Câu 1',
+          question: 'Câu hỏi một',
+          source: 'TEXT',
+          answerText: 'Trả lời chữ',
+          transcriptStatus: 'DONE',
+        },
+        {
+          order: 2,
+          question: 'Câu hỏi hai',
           source: 'VOICE',
           answerText: null,
           transcriptStatus: 'NO_SPEECH',
         },
-        {
-          order: 2,
-          question: 'Câu 2',
-          source: 'VOICE',
-          answerText: null,
-          transcriptStatus: 'FAILED',
-        },
       ],
     });
-    expect(ready.transcriptStatus).toBe('COMPLETED');
-    expect(ready.turns[0]?.transcriptStatus).toBe('NO_SPEECH');
-    expect(ready.turns[1]?.transcriptStatus).toBe('FAILED');
   });
 
   it('rejects malformed transcript data as an API contract error', () => {
-    expect(() => mapInterviewTranscript({ transcriptStatus: 'UNKNOWN', turns: [] })).toThrow(
-      ApiError,
-    );
+    expect(() => mapInterviewTranscript({ status: 'UNKNOWN', turns: [] })).toThrow(ApiError);
+    expect(() =>
+      mapInterviewTranscript({
+        status: 'READY',
+        turns: [{ order: 1, question: 'Câu hỏi', source: 'VOICE', answerText: null }],
+      }),
+    ).toThrow(ApiError);
   });
 
   it('calls the candidate transcript endpoint and maps its data envelope', async () => {
     const get = vi.spyOn(apiClient, 'get').mockResolvedValue({
-      data: { data: legacyTranscript },
+      data: { data: transcript },
     } as never);
     const controller = new AbortController();
 
     await expect(getInterviewTranscript('interview-1', controller.signal)).resolves.toEqual(
-      mapInterviewTranscript(legacyTranscript),
+      mapInterviewTranscript(transcript),
     );
     expect(get).toHaveBeenCalledWith('/me/interviews/interview-1/transcript', {
       signal: controller.signal,
