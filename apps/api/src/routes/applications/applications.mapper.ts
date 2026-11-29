@@ -125,6 +125,7 @@ export function toApplicationDetailDto(app: HrApplicationDetail): GetApplication
     hrDecisionBy: app.hrDecisionBy ?? null,
     hrDecisionAt: app.hrDecisionAt ? app.hrDecisionAt.toISOString() : null,
     hrNote: app.hrNote ?? null,
+    candidateMessage: app.candidateMessage ?? null,
     interviewId: app.interview?.id ?? null,
     interviewExpiresAt: app.interview?.expiresAt?.toISOString() ?? null,
     statusHistories: app.statusHistories.map((history) => ({
@@ -150,6 +151,7 @@ export function toDecisionDto(result: ApplyDecisionResult): DecisionResType {
     hrDecisionById: result.hrDecisionById,
     hrDecisionAt: result.hrDecisionAt.toISOString(),
     hrNote: result.hrNote,
+    candidateMessage: result.candidateMessage,
     interviewExpiresAt: result.interviewExpiresAt?.toISOString() ?? null,
   };
 }

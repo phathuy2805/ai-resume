@@ -62,7 +62,15 @@ export const DecisionBodySchema = z.object({
     .describe(
       'Số ngày hạn hoàn thành phỏng vấn AI (1-30, mặc định 7 ngày; chỉ áp dụng khi APPROVE)',
     ),
-  note: z.string().trim().max(1000).optional().describe('Ghi chú của HR'),
+  note: z.string().trim().max(1000).optional().describe('Ghi chú nội bộ của HR'),
+  candidateMessage: z
+    .string()
+    .trim()
+    .max(500, 'Lời nhắn gửi ứng viên tối đa 500 ký tự')
+    .optional()
+    .describe(
+      'Lời nhắn gửi ứng viên (tối đa 500 ký tự; hiển thị trong email và trang phản hồi, lưu riêng với hrNote)',
+    ),
 });
 
 // ==================== Response ====================
@@ -214,6 +222,7 @@ export const GetApplicationDetailResSchema = ApplicationSchema.pick({
   }).nullable(),
   hrDecisionAt: z.string().nullable(),
   hrNote: z.string().nullable(),
+  candidateMessage: z.string().nullable(),
   interviewId: z.uuid().nullable(),
   interviewExpiresAt: z
     .string()
@@ -236,6 +245,7 @@ export const DecisionResSchema = ApplicationSchema.pick({
   hrDecisionById: z.uuid().nullable(),
   hrDecisionAt: z.string().nullable(),
   hrNote: z.string().nullable(),
+  candidateMessage: z.string().nullable(),
 });
 
 export const RescreenResSchema = ApplicationSchema.pick({

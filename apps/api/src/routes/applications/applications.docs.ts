@@ -230,7 +230,7 @@ export const ApiDecideApplicationDoc = () =>
     ApiOperation({
       summary: 'HR duyệt hoặc loại hồ sơ sau vòng sàng lọc CV',
       description:
-        'Chỉ nhận khi hồ sơ đang ở trạng thái SCREENED. APPROVE sẽ chuyển SHORTLISTED -> tạo Interview -> INTERVIEW_INVITED trong cùng transaction; REJECT chuyển sang REJECTED.',
+        'Chỉ nhận khi hồ sơ đang ở trạng thái SCREENED. Hỗ trợ `candidateMessage` tùy chọn (≤ 500 ký tự, lưu riêng với `hrNote`) để gửi kèm email cho cả APPROVE và REJECT. APPROVE chuyển SHORTLISTED -> tạo Interview -> INTERVIEW_INVITED trong cùng transaction; REJECT chuyển sang REJECTED và đẩy sinh phản hồi kỹ năng (W3-BE-04) vào hàng đợi nền.',
     }),
     ApiParam({
       name: 'id',
