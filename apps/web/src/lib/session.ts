@@ -66,12 +66,19 @@ export function parseUserProfile(data: unknown): UserProfile {
   ) {
     throw new ApiError('Response thông tin người dùng không đúng contract.', { kind: 'contract' });
   }
+  const optionalText = (key: 'phone' | 'bio' | 'avatarUrl') => {
+    const value = (data as Record<string, unknown>)[key];
+    return typeof value === 'string' && value ? value : null;
+  };
   return {
     id: data.id,
     email: data.email,
     fullName: data.fullName,
     createdAt: data.createdAt,
     role: data.role,
+    phone: optionalText('phone'),
+    bio: optionalText('bio'),
+    avatarUrl: optionalText('avatarUrl'),
   };
 }
 

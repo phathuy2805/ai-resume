@@ -75,6 +75,10 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
         setUserSession(getSessionVersion());
         setError(null);
       },
+      updateUser: (nextUser) => {
+        // Chỉ áp dụng cho đúng người dùng của phiên hiện tại (phiên có thể đã đổi trong lúc chờ API).
+        setUser((current) => (current && current.id === nextUser.id ? nextUser : current));
+      },
       logout: async () => {
         try {
           await logoutApi();

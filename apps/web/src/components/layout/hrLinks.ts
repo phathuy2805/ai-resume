@@ -1,4 +1,4 @@
-import { BarChart3, Building2, BriefcaseBusiness, Users } from 'lucide-react';
+import { BarChart3, Building2, BriefcaseBusiness, UserRound, Users } from 'lucide-react';
 
 /** Trang ứng viên: /hr/candidates, /hr/jobs/:jobId/candidates và chi tiết hồ sơ /hr/applications/:id. */
 const isCandidatesPath = (pathname: string) =>
@@ -34,6 +34,13 @@ export const hrLinks = [
     label: 'Thông tin công ty',
     icon: Building2,
     match: (pathname: string) => pathname.startsWith('/hr/company'),
+  },
+  {
+    group: 'settings',
+    to: '/hr/account',
+    label: 'Tài khoản',
+    icon: UserRound,
+    match: (pathname: string) => pathname.startsWith('/hr/account'),
   },
 ] as const;
 

@@ -46,6 +46,9 @@ const profile = {
   fullName: 'Test',
   role: 'HR',
   createdAt: '2026-11-09',
+  phone: null,
+  bio: null,
+  avatarUrl: null,
 };
 function response(config: InternalAxiosRequestConfig, data: unknown, status = 200) {
   return { config, data, status, statusText: 'test', headers: {} };

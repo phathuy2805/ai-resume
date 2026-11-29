@@ -1,4 +1,4 @@
-import { LogOut, User } from 'lucide-react';
+import { ChevronDown, LogOut, UserRound } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -9,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import UserAvatar from '@/components/common/UserAvatar';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useAuth } from '@/providers/auth-context';
 import { notifyError } from '@/lib/errorUtils';
@@ -52,16 +53,23 @@ export default function UserMenu({ showDetails = true }: { showDetails?: boolean
         aria-label="Tài khoản"
         className="flex items-center gap-2 rounded-lg p-1 text-left transition-colors hover:bg-slate-100"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <User className="h-[18px] w-[18px]" />
-        </span>
+        <UserAvatar
+          fullName={user.fullName}
+          avatarUrl={user.avatarUrl}
+          className="h-8 w-8 text-xs"
+        />
         {showDetails && (
-          <span className="hidden flex-col pr-1 md:flex">
-            <span className="text-xs font-medium leading-tight text-foreground">
-              {user.fullName}
+          <>
+            <span className="hidden min-w-0 max-w-[180px] flex-col md:flex">
+              <span className="truncate text-xs font-medium leading-tight text-foreground">
+                {user.fullName}
+              </span>
+              <span className="truncate text-[11px] leading-tight text-muted-foreground">
+                {user.email}
+              </span>
             </span>
-            <span className="text-[11px] leading-tight text-muted-foreground">{user.email}</span>
-          </span>
+            <ChevronDown className="mr-0.5 hidden h-4 w-4 shrink-0 text-muted-foreground md:block" />
+          </>
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent>
@@ -72,6 +80,13 @@ export default function UserMenu({ showDetails = true }: { showDetails?: boolean
           </div>
           <DropdownMenuSeparator />
         </div>
+        <DropdownMenuItem
+          onClick={() => void navigate(user.role === 'HR' ? '/hr/account' : '/candidate/account')}
+        >
+          <UserRound />
+          Tài khoản
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => void signOut()}>
           <LogOut />
           Đăng xuất

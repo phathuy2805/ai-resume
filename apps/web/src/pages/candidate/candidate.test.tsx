@@ -36,6 +36,9 @@ const profile: UserProfile = {
   fullName: 'Ứng viên thử',
   role: 'CANDIDATE',
   createdAt: '2026-11-15',
+  phone: null,
+  bio: null,
+  avatarUrl: null,
 };
 const template: Job = {
   id: 'job-1',

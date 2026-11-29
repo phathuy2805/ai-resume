@@ -21,6 +21,8 @@ export default function LoginPage() {
   const { login } = useAuth();
   const registeredEmail =
     typeof location.state?.registeredEmail === 'string' ? location.state.registeredEmail : '';
+  const passwordResetEmail =
+    typeof location.state?.passwordResetEmail === 'string' ? location.state.passwordResetEmail : '';
   const {
     register,
     handleSubmit,
@@ -28,7 +30,7 @@ export default function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: registeredEmail },
+    defaultValues: { email: registeredEmail || passwordResetEmail },
   });
   const mutation = useMutation({
     mutationFn: loginApi,
@@ -70,6 +72,11 @@ export default function LoginPage() {
       {registeredEmail && (
         <p className="mb-5 rounded-lg bg-primary/5 px-3 py-2.5 text-sm text-primary ring-1 ring-inset ring-primary/20">
           Tài khoản đã được tạo. Hãy đăng nhập để bắt đầu ứng tuyển.
+        </p>
+      )}
+      {!registeredEmail && passwordResetEmail && (
+        <p className="mb-5 rounded-lg bg-primary/5 px-3 py-2.5 text-sm text-primary ring-1 ring-inset ring-primary/20">
+          Mật khẩu đã được đặt lại. Hãy đăng nhập bằng mật khẩu mới.
         </p>
       )}
 
