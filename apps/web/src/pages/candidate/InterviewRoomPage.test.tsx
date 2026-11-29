@@ -72,6 +72,11 @@ function makeState(
   };
 }
 
+const originalMediaRecorder = globalThis.MediaRecorder;
+const originalMediaDevices = navigator.mediaDevices;
+const originalSpeechSynthesis = window.speechSynthesis;
+const originalUtterance = globalThis.SpeechSynthesisUtterance;
+
 beforeEach(() => {
   pageMocks.socketResult = {
     state: makeState('NOT_STARTED'),
@@ -80,8 +85,10 @@ beforeEach(() => {
     isReconnecting: false,
     isPreparing: false,
     isSubmitting: false,
+    requestState: vi.fn(),
     startInterview: vi.fn(),
     submitTextAnswer: vi.fn(() => true),
+    submitVoiceAnswer: vi.fn(() => true),
     transcriptResult: {
       data: undefined,
       isPending: true,
@@ -93,6 +100,22 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  Object.defineProperty(globalThis, 'MediaRecorder', {
+    configurable: true,
+    value: originalMediaRecorder,
+  });
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: originalMediaDevices,
+  });
+  Object.defineProperty(window, 'speechSynthesis', {
+    configurable: true,
+    value: originalSpeechSynthesis,
+  });
+  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+    configurable: true,
+    value: originalUtterance,
+  });
   vi.restoreAllMocks();
 });
 
@@ -133,6 +156,106 @@ describe('InterviewRoomPage', () => {
     fireEvent.change(textarea, { target: { value: 'Tôi đã xây dựng dịch vụ.' } });
     fireEvent.click(screen.getByRole('button', { name: /Gửi câu trả lời/ }));
     expect(submitTextAnswer).toHaveBeenCalledWith('Tôi đã xây dựng dịch vụ.');
+  });
+
+  it('tự đọc câu hỏi vi-VN, hỗ trợ chế độ giọng nói, và chuyển qua lại với chữ trong cùng một phiên', () => {
+    const speakSpy = vi.fn();
+    const cancelSpy = vi.fn();
+    Object.defineProperty(globalThis, 'MediaRecorder', {
+      configurable: true,
+      value: class {
+        static isTypeSupported = () => true;
+      },
+    });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn() },
+    });
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        getVoices: () => [
+          {
+            default: false,
+            lang: 'vi-VN',
+            localService: true,
+            name: 'Linh',
+            voiceURI: 'Linh',
+          },
+        ],
+        speak: speakSpy,
+        cancel: cancelSpy,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
+    Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+      configurable: true,
+      value: class {
+        text: string;
+        constructor(text: string) {
+          this.text = text;
+        }
+      },
+    });
+
+    pageMocks.socketResult = {
+      ...pageMocks.socketResult,
+      state: makeState('IN_PROGRESS', {
+        currentQuestion: { turnId: 'turn-1', order: 1, total: 2, text: 'Hãy giới thiệu bản thân.' },
+      }),
+    };
+
+    renderPage();
+
+    // Đọc câu hỏi vi-VN + có nút Nghe lại + mặc định vào chế độ giọng nói
+    expect(speakSpy).toHaveBeenCalledTimes(1);
+    const replayBtn = screen.getByRole('button', { name: /Nghe lại/ });
+    expect(screen.getByRole('button', { name: /Bắt đầu ghi âm/ })).toBeDefined();
+    expect(screen.queryByRole('textbox')).toBeNull();
+
+    fireEvent.click(replayBtn);
+    expect(speakSpy).toHaveBeenCalledTimes(2);
+
+    // Chuyển sang trả lời bằng chữ rồi chuyển ngược lại giọng nói (trộn 2 chế độ)
+    fireEvent.click(screen.getByRole('button', { name: /Chuyển sang trả lời bằng chữ/ }));
+    expect(cancelSpy).toHaveBeenCalled();
+    expect(screen.getByLabelText('Câu trả lời của bạn')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: /Trả lời bằng giọng nói/ }));
+    expect(screen.getByRole('button', { name: /Bắt đầu ghi âm/ })).toBeDefined();
+  });
+
+  it('ẩn nút Nghe lại và chỉ hiện chữ khi trình duyệt không có giọng tiếng Việt', () => {
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        getVoices: () => [
+          {
+            default: true,
+            lang: 'en-US',
+            localService: true,
+            name: 'Samantha',
+            voiceURI: 'Samantha',
+          },
+        ],
+        speak: vi.fn(),
+        cancel: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
+
+    pageMocks.socketResult = {
+      ...pageMocks.socketResult,
+      state: makeState('IN_PROGRESS', {
+        currentQuestion: { turnId: 'turn-1', order: 1, total: 2, text: 'Câu hỏi mẫu?' },
+      }),
+    };
+
+    renderPage();
+    expect(screen.getByText('Câu hỏi mẫu?')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Nghe lại/ })).toBeNull();
   });
 
   it('renders submitted interview transcript and no-speech fallback', () => {

@@ -284,6 +284,42 @@ export function useInterviewSocket({ interviewId, onAuthInvalid }: InterviewSock
     [updateState],
   );
 
+  const submitVoiceAnswer = useCallback(
+    (turnId?: string) => {
+      const socket = socketRef.current;
+      const current = stateRef.current?.currentQuestion;
+      if (!socket?.connected || !current) return false;
+      if (turnId && current.turnId !== turnId) return false;
+
+      setIsSubmitting(true);
+      setError(null);
+      const previous = stateRef.current;
+      if (previous) {
+        const optimisticTurn: InterviewTurn = {
+          turnId: current.turnId,
+          order: current.order,
+          question: current.text,
+          answerText: null,
+          source: 'VOICE',
+          transcriptStatus: 'PENDING',
+          askedAt: null,
+          answeredAt: new Date().toISOString(),
+        };
+        updateState({
+          ...previous,
+          answeredTurns: [
+            ...previous.answeredTurns.filter((turn) => turn.turnId !== current.turnId),
+            optimisticTurn,
+          ].sort((a, b) => a.order - b.order),
+          currentQuestion: null,
+        });
+      }
+      socket.emit(EVENTS.answer, { turnId: current.turnId, source: 'VOICE' });
+      return true;
+    },
+    [updateState],
+  );
+
   return {
     state,
     error:
@@ -298,5 +334,6 @@ export function useInterviewSocket({ interviewId, onAuthInvalid }: InterviewSock
     requestState,
     startInterview,
     submitTextAnswer,
+    submitVoiceAnswer,
   };
 }
