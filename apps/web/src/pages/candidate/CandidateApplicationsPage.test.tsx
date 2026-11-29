@@ -151,12 +151,14 @@ describe('CandidateApplicationsPage', () => {
     ]);
   });
 
-  it('không có nút hành động ở các trạng thái đang xét duyệt / chờ kết quả / bị loại', () => {
-    mockQuery({
-      data: [app('s1', 'SCREENING'), app('e1', 'EVALUATED'), app('r1', 'REJECTED')],
-    });
+  it('hồ sơ REJECTED có link phản hồi, trạng thái đang xét và EVALUATED thì không', () => {
+    mockQuery({ data: [app('s1', 'SCREENING'), app('e1', 'EVALUATED'), app('r1', 'REJECTED')] });
     renderPage();
-    expect(screen.queryByRole('link', { name: /phỏng vấn|Xem phản hồi/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Xem phản hồi/ }).getAttribute('href')).toBe(
+      '/candidate/applications/r1/feedback',
+    );
+    expect(screen.queryByRole('link', { name: /Tiếp tục phỏng vấn/ })).toBeNull();
+    expect(screen.getAllByRole('link', { name: /Xem phản hồi/ })).toHaveLength(1);
   });
 
   it('không lộ điểm, đề xuất AI hay chữ "lỗi" với mọi trạng thái', () => {

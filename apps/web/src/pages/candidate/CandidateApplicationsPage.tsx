@@ -141,6 +141,19 @@ function statusMessage(app: Application): { icon: typeof Info; text: string; act
       return {
         icon: Info,
         text: 'Hồ sơ chưa phù hợp với vị trí này. Cảm ơn bạn đã quan tâm ứng tuyển.',
+        action: (
+          <Link
+            to={feedbackTarget}
+            className={buttonVariants({
+              variant: 'outline',
+              size: 'sm',
+              className: 'h-9 shrink-0 gap-1.5 border-rose-200 text-rose-800 hover:bg-rose-50',
+            })}
+          >
+            <MessageSquareText className="h-4 w-4" />
+            Xem phản hồi
+          </Link>
+        ),
       };
     case 'INTERVIEW_INVITED':
       return {
