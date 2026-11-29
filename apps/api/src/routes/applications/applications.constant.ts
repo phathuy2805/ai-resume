@@ -14,3 +14,12 @@ export const PDF_MAGIC = '%PDF';
  * file chèn vài byte phía trước (VD: ký tự xuống dòng). Adobe Reader và pdf.js đều chấp nhận.
  */
 export const PDF_HEADER_SEARCH_BYTES = 1024;
+
+/** Tổng số lần thử sinh phản hồi CV (1 lần đầu + 1 lần chạy lại khi lỗi Gemini). */
+export const CV_FEEDBACK_MAX_ATTEMPTS = 2;
+
+/** Độ trễ mặc định giữa lần đầu và lần thử lại khi sinh phản hồi CV lỗi (ms). */
+export const CV_FEEDBACK_RETRY_DELAY_MS = 1_500;
+
+/** Injection token cho cấu hình test của CvFeedbackService. */
+export const CV_FEEDBACK_OPTIONS = Symbol('CV_FEEDBACK_OPTIONS');

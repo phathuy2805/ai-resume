@@ -185,6 +185,7 @@ export class ApplicationsService {
       hrId: userId,
       decision: body.decision,
       note: body.note,
+      candidateMessage: body.candidateMessage,
       interviewDeadlineDays: body.interviewDeadlineDays,
     });
     if (!result) {

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../generated/prisma/client.js';
+import type { CandidateFeedback } from '@hireflow/ai';
+import { Prisma } from '../../generated/prisma/client.js';
 import envConfig from '../../shared/config/env.config.js';
 import type { ApplicationStatusChangedPayload } from '../../shared/constants/application-event.constant.js';
 import { ApplicationStatus } from '../../shared/constants/application-status.enum.js';
@@ -70,6 +71,7 @@ export const hrApplicationDetailSelect = {
   screeningError: true,
   hrDecisionAt: true,
   hrNote: true,
+  candidateMessage: true,
   createdAt: true,
   updatedAt: true,
   candidate: { select: { id: true, fullName: true, email: true } },
@@ -123,6 +125,7 @@ export interface ApplyDecisionParams {
   hrId: string;
   decision: 'APPROVE' | 'REJECT';
   note?: string;
+  candidateMessage?: string;
   interviewDeadlineDays?: number;
 }
 
@@ -134,8 +137,35 @@ export interface ApplyDecisionResult {
   hrDecisionById: string;
   hrDecisionAt: Date;
   hrNote: string | null;
+  candidateMessage: string | null;
   events: ApplicationStatusChangedPayload[];
 }
+
+export const cvFeedbackContextSelect = {
+  id: true,
+  status: true,
+  candidateFeedback: true,
+  screeningResult: {
+    select: {
+      breakdown: true,
+      explanation: true,
+    },
+  },
+  job: {
+    select: {
+      title: true,
+      requiredSkills: true,
+      preferredSkills: true,
+      minYearsExperience: true,
+      level: true,
+      parsedJd: true,
+    },
+  },
+} satisfies Prisma.ApplicationSelect;
+
+export type CvFeedbackContext = Prisma.ApplicationGetPayload<{
+  select: typeof cvFeedbackContextSelect;
+}>;
 
 export interface JobStatsRow {
   status: string;
@@ -276,12 +306,15 @@ export class ApplicationsRepository {
     hrId,
     decision,
     note,
+    candidateMessage: rawCandidateMessage,
     interviewDeadlineDays,
   }: ApplyDecisionParams): Promise<ApplyDecisionResult | null> {
     const decidedAt = new Date();
     const deadlineDays = interviewDeadlineDays ?? envConfig.INTERVIEW_INVITE_TTL_DAYS;
     const expiresAt = new Date(decidedAt.getTime() + deadlineDays * 24 * 60 * 60 * 1000);
-    const hrNote = note ?? null;
+    const hrNote = note && note.length > 0 ? note : null;
+    const candidateMessage =
+      rawCandidateMessage && rawCandidateMessage.length > 0 ? rawCandidateMessage : null;
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -291,6 +324,7 @@ export class ApplicationsRepository {
             hrDecisionById: hrId,
             hrDecisionAt: decidedAt,
             hrNote,
+            candidateMessage,
           },
         });
         if (claimed.count === 0) {
@@ -320,7 +354,8 @@ export class ApplicationsRepository {
             hrDecisionById: hrId,
             hrDecisionAt: decidedAt,
             hrNote,
-            events: [shortlisted.event, invited.event],
+            candidateMessage,
+            events: [shortlisted.event, { ...invited.event, candidateMessage }],
             interviewExpiresAt: interview.expiresAt,
           };
         }
@@ -338,7 +373,8 @@ export class ApplicationsRepository {
           hrDecisionById: hrId,
           hrDecisionAt: decidedAt,
           hrNote,
-          events: [rejected.event],
+          candidateMessage,
+          events: [{ ...rejected.event, candidateMessage }],
           interviewExpiresAt: null,
         };
       });
@@ -348,6 +384,41 @@ export class ApplicationsRepository {
       }
       throw error;
     }
+  }
+
+  findCvFeedbackContext(id: string): Promise<CvFeedbackContext | null> {
+    return this.prisma.application.findUnique({
+      where: { id },
+      select: cvFeedbackContextSelect,
+    });
+  }
+
+  findRejectedWithoutFeedbackIds(): Promise<Array<{ id: string }>> {
+    return this.prisma.application.findMany({
+      where: {
+        status: ApplicationStatus.REJECTED,
+        candidateFeedback: { equals: Prisma.DbNull },
+      },
+      select: { id: true },
+      orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  async saveCandidateFeedbackIfEmpty(
+    applicationId: string,
+    feedback: CandidateFeedback,
+  ): Promise<boolean> {
+    const updated = await this.prisma.application.updateMany({
+      where: {
+        id: applicationId,
+        status: ApplicationStatus.REJECTED,
+        candidateFeedback: { equals: Prisma.DbNull },
+      },
+      data: {
+        candidateFeedback: feedback as unknown as Prisma.InputJsonValue,
+      },
+    });
+    return updated.count > 0;
   }
 
   getJobStatsRows(jobId: string): Promise<JobStatsRow[]> {

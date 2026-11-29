@@ -15,6 +15,7 @@ import type {
   JobStatsRow,
 } from '../applications.repository.js';
 import {
+  DecisionBodySchema,
   GetApplicationDetailResSchema,
   GetJobApplicationsQuerySchema,
 } from '../applications.schema.js';
@@ -39,6 +40,7 @@ function makeDetail(overrides: Partial<HrApplicationDetail> = {}): HrApplication
     screeningError: null,
     hrDecisionAt: null,
     hrNote: null,
+    candidateMessage: null,
     createdAt: now,
     updatedAt: now,
     candidate: {
@@ -274,6 +276,7 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
         hrDecisionById: HR_A,
         hrDecisionAt: now,
         hrNote: 'Rất phù hợp',
+        candidateMessage: 'Chúc mừng bạn vượt qua vòng hồ sơ!',
         events: [
           {
             applicationId: APP_ID,
@@ -288,6 +291,7 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
             fromStatus: ApplicationStatus.SHORTLISTED,
             toStatus: ApplicationStatus.INTERVIEW_INVITED,
             actorId: HR_A,
+            candidateMessage: 'Chúc mừng bạn vượt qua vòng hồ sơ!',
           },
         ],
       });
@@ -295,6 +299,7 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
       const res = await service.decide(HR_A, APP_ID, {
         decision: 'APPROVE',
         note: 'Rất phù hợp',
+        candidateMessage: 'Chúc mừng bạn vượt qua vòng hồ sơ!',
         interviewDeadlineDays: 5,
       });
 
@@ -303,6 +308,7 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
         hrId: HR_A,
         decision: 'APPROVE',
         note: 'Rất phù hợp',
+        candidateMessage: 'Chúc mừng bạn vượt qua vòng hồ sơ!',
         interviewDeadlineDays: 5,
       });
       expect(res).toEqual({
@@ -313,8 +319,81 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
         hrDecisionById: HR_A,
         hrDecisionAt: now.toISOString(),
         hrNote: 'Rất phù hợp',
+        candidateMessage: 'Chúc mừng bạn vượt qua vòng hồ sơ!',
       });
       expect(stateService.emitStatusChanged).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects a SCREENED application with candidateMessage separate from hrNote and emits REJECTED event', async () => {
+      const now = new Date('2026-11-21T09:30:00.000Z');
+      repo.findDecisionContext.mockResolvedValueOnce({
+        id: APP_ID,
+        status: ApplicationStatus.SCREENED,
+        job: { createdById: HR_A },
+      });
+      const rejectedEvent = {
+        applicationId: APP_ID,
+        jobId: JOB_ID,
+        fromStatus: ApplicationStatus.SCREENED,
+        toStatus: ApplicationStatus.REJECTED,
+        actorId: HR_A,
+        candidateMessage: 'Cảm ơn bạn đã ứng tuyển, hẹn gặp lại bạn ở đợt tuyển sau.',
+      };
+      repo.applyDecision.mockResolvedValueOnce({
+        id: APP_ID,
+        status: ApplicationStatus.REJECTED,
+        interviewId: null,
+        interviewExpiresAt: null,
+        hrDecisionById: HR_A,
+        hrDecisionAt: now,
+        hrNote: 'Thiếu kinh nghiệm Kubernetes (nội bộ)',
+        candidateMessage: 'Cảm ơn bạn đã ứng tuyển, hẹn gặp lại bạn ở đợt tuyển sau.',
+        events: [rejectedEvent],
+      });
+
+      const res = await service.decide(HR_A, APP_ID, {
+        decision: 'REJECT',
+        note: 'Thiếu kinh nghiệm Kubernetes (nội bộ)',
+        candidateMessage: 'Cảm ơn bạn đã ứng tuyển, hẹn gặp lại bạn ở đợt tuyển sau.',
+      });
+
+      expect(repo.applyDecision).toHaveBeenCalledWith({
+        applicationId: APP_ID,
+        hrId: HR_A,
+        decision: 'REJECT',
+        note: 'Thiếu kinh nghiệm Kubernetes (nội bộ)',
+        candidateMessage: 'Cảm ơn bạn đã ứng tuyển, hẹn gặp lại bạn ở đợt tuyển sau.',
+        interviewDeadlineDays: undefined,
+      });
+      expect(res).toEqual({
+        id: APP_ID,
+        status: ApplicationStatus.REJECTED,
+        interviewId: null,
+        interviewExpiresAt: null,
+        hrDecisionById: HR_A,
+        hrDecisionAt: now.toISOString(),
+        hrNote: 'Thiếu kinh nghiệm Kubernetes (nội bộ)',
+        candidateMessage: 'Cảm ơn bạn đã ứng tuyển, hẹn gặp lại bạn ở đợt tuyển sau.',
+      });
+      expect(stateService.emitStatusChanged).toHaveBeenCalledTimes(1);
+      expect(stateService.emitStatusChanged).toHaveBeenCalledWith(rejectedEvent);
+    });
+
+    it('validates candidateMessage max length (<= 500 chars) in DecisionBodySchema', () => {
+      const ok = DecisionBodySchema.safeParse({
+        decision: 'REJECT',
+        candidateMessage: `  ${'a'.repeat(500)}  `,
+      });
+      expect(ok.success).toBe(true);
+      if (ok.success) {
+        expect(ok.data.candidateMessage).toHaveLength(500);
+      }
+
+      const tooLong = DecisionBodySchema.safeParse({
+        decision: 'REJECT',
+        candidateMessage: 'a'.repeat(501),
+      });
+      expect(tooLong.success).toBe(false);
     });
 
     it('rejects decision when status is not SCREENED (409)', async () => {
