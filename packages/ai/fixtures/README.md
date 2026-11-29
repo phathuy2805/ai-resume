@@ -22,6 +22,11 @@ packages/ai/fixtures/
 │       ├── cv_scan_01.pdf               # CV ảnh scan photocopy (lỗi text stream rỗng)
 │       └── cv_scan_02.pdf               # CV ảnh chụp điện thoại (lỗi text stream rỗng)
 │
+├── interviews/                          # Phiên phỏng vấn mẫu cho evaluateInterview (W3-AI-02), JD Backend, 4 câu
+│   ├── good.json                        # Trả lời tốt: đúng, sâu, có dự án và số liệu
+│   ├── average.json                     # Trả lời trung bình: cơ bản đúng nhưng chung chung
+│   └── poor.json                        # Trả lời kém: sai kiến thức, rất ngắn, bỏ trống, lạc đề
+│
 ├── labels.csv                           # Bộ nhãn chuẩn (40 dòng: 30 mục tiêu + 10 chéo)
 └── README.md                            # Tài liệu đặc tả bộ dữ liệu và quy tắc sử dụng
 ```
