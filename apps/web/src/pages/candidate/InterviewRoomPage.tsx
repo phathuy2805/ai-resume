@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -9,14 +9,25 @@ import {
   Radio,
   Send,
   Sparkles,
+  Volume2,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { AudioLevelBar } from '@/components/interview/AudioLevelBar';
+import VoiceAnswerRecorder from '@/components/interview/VoiceAnswerRecorder';
 import { useInterviewTranscript } from '@/hooks/useInterviewTranscript';
 import { useInterviewSocket } from '@/hooks/useInterviewSocket';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useJob } from '@/hooks/useJobs';
 import { useMyApplications } from '@/hooks/useMyApplications';
+import { useSpeak } from '@/hooks/useSpeak';
+import {
+  createStreamAnalyser,
+  isVoiceRecordingSupported,
+  rmsToVolumeBar,
+  type StreamAnalyserHandle,
+} from '@/lib/interviewAudio';
+import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -63,23 +74,33 @@ export default function InterviewRoomPage() {
     isReconnecting,
     isPreparing,
     isSubmitting,
+    requestState,
     startInterview,
     submitTextAnswer,
+    submitVoiceAnswer,
   } = useInterviewSocket({ interviewId, onAuthInvalid });
   const transcriptQuery = useInterviewTranscript(interviewId, state?.phase === 'SUBMITTED');
+  const { hasVietnameseVoice, isSpeaking, speak, stop: stopSpeak } = useSpeak();
 
+  const voiceSupported = isVoiceRecordingSupported();
   const [step, setStep] = useState<PreparationStep>(1);
   const [consent, setConsent] = useState(false);
   const [answer, setAnswer] = useState('');
-  const [answerMode, setAnswerMode] = useState<AnswerMode>('TEXT');
+  const [answerMode, setAnswerMode] = useState<AnswerMode>(() =>
+    voiceSupported ? 'VOICE' : 'TEXT',
+  );
   const [micMessage, setMicMessage] = useState('Đang kiểm tra micro…');
-  const [micLevel, setMicLevel] = useState(0);
+  const [micVolume, setMicVolume] = useState(0);
+  const [micReady, setMicReady] = useState(false);
+  const [isVoiceRecording, setIsVoiceRecording] = useState(false);
+
+  const lastSpokenTurnKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (step !== 2) return;
     let active = true;
     let stream: MediaStream | null = null;
-    let audioContext: AudioContext | null = null;
+    let analyserHandle: StreamAnalyserHandle | null = null;
     let animationFrame = 0;
 
     const checkMicrophone = async () => {
@@ -92,33 +113,33 @@ export default function InterviewRoomPage() {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
-        audioContext = new AudioContext();
-        const analyser = audioContext.createAnalyser();
-        analyser.fftSize = 256;
-        audioContext.createMediaStreamSource(stream).connect(analyser);
-        const samples = new Uint8Array(analyser.frequencyBinCount);
-        setMicMessage('Micro hoạt động. Bạn có thể tiếp tục ở chế độ trả lời bằng chữ.');
+        analyserHandle = createStreamAnalyser(stream);
+        setMicReady(true);
+        if (typeof MediaRecorder !== 'undefined') {
+          setAnswerMode('VOICE');
+          setMicMessage('Micro hoạt động tốt. Bạn có thể phỏng vấn bằng giọng nói.');
+        } else {
+          setAnswerMode('TEXT');
+          setMicMessage('Trình duyệt không hỗ trợ ghi âm. Bạn sẽ trả lời bằng chữ.');
+        }
 
         const sampleLevel = () => {
           if (!active) return;
-          analyser.getByteTimeDomainData(samples);
-          let sum = 0;
-          for (const sample of samples) {
-            const normalized = (sample - 128) / 128;
-            sum += normalized * normalized;
+          if (analyserHandle) {
+            setMicVolume(rmsToVolumeBar(analyserHandle.sampleRms()));
           }
-          setMicLevel(Math.min(100, Math.round(Math.sqrt(sum / samples.length) * 300)));
           animationFrame = requestAnimationFrame(sampleLevel);
         };
         sampleLevel();
       } catch {
         if (!active) return;
         stream?.getTracks().forEach((track) => track.stop());
-        if (audioContext && audioContext.state !== 'closed') void audioContext.close();
+        analyserHandle?.close();
         stream = null;
-        audioContext = null;
+        analyserHandle = null;
+        setMicReady(false);
         setAnswerMode('TEXT');
-        setMicMessage('Không truy cập được micro. Bạn sẽ trả lời bằng chữ.');
+        setMicMessage('Không truy cập được micro. Hệ thống đã chọn sẵn chế độ trả lời bằng chữ.');
       }
     };
 
@@ -127,8 +148,9 @@ export default function InterviewRoomPage() {
       active = false;
       cancelAnimationFrame(animationFrame);
       stream?.getTracks().forEach((track) => track.stop());
-      if (audioContext && audioContext.state !== 'closed') void audioContext.close();
-      setMicLevel(0);
+      analyserHandle?.close();
+      setMicVolume(0);
+      setMicReady(false);
     };
   }, [step]);
 
@@ -142,6 +164,23 @@ export default function InterviewRoomPage() {
     return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
   }, [state?.phase]);
 
+  const activeTurnId = state?.currentQuestion?.turnId ?? null;
+  const activeTurnText = state?.currentQuestion?.text ?? null;
+
+  // Tự đọc câu hỏi mới khi có giọng tiếng Việt; dừng đọc nếu rời pha phỏng vấn
+  useEffect(() => {
+    if (state?.phase !== 'IN_PROGRESS' || !activeTurnId || !activeTurnText) {
+      stopSpeak();
+      return;
+    }
+    const key = `${activeTurnId}:${String(hasVietnameseVoice)}`;
+    if (lastSpokenTurnKeyRef.current === key) return;
+    if (hasVietnameseVoice) {
+      speak(activeTurnText);
+    }
+    lastSpokenTurnKeyRef.current = key;
+  }, [activeTurnId, activeTurnText, hasVietnameseVoice, speak, state?.phase, stopSpeak]);
+
   const transcriptTurns = useMemo(() => {
     if (transcriptQuery.data?.transcriptStatus === 'COMPLETED') {
       return transcriptQuery.data.turns;
@@ -151,22 +190,40 @@ export default function InterviewRoomPage() {
         turnId: turn.turnId,
         order: turn.order,
         question: turn.question,
+        source: turn.source,
         answerText: turn.answerText,
         transcriptStatus:
           turn.transcriptStatus === 'NO_SPEECH'
-            ? ('COMPLETED' as const)
-            : turn.transcriptStatus === 'DONE'
-              ? ('COMPLETED' as const)
-              : ('PENDING' as const),
+            ? ('NO_SPEECH' as const)
+            : turn.transcriptStatus === 'FAILED'
+              ? ('FAILED' as const)
+              : turn.transcriptStatus === 'DONE'
+                ? ('COMPLETED' as const)
+                : turn.source === 'TEXT' && turn.answerText
+                  ? ('COMPLETED' as const)
+                  : ('PENDING' as const),
       })) ?? []
     );
   }, [state?.answeredTurns, transcriptQuery.data]);
+
+  const handleBeforeRecord = useCallback(() => {
+    if (activeTurnId) {
+      lastSpokenTurnKeyRef.current = `${activeTurnId}:${String(hasVietnameseVoice)}`;
+    }
+    stopSpeak();
+  }, [activeTurnId, hasVietnameseVoice, stopSpeak]);
+
+  const handleSwitchToText = useCallback(() => {
+    stopSpeak();
+    setAnswerMode('TEXT');
+  }, [stopSpeak]);
 
   const handleSubmitAnswer = () => {
     if (answerMode !== 'TEXT') {
       toast.info('Hãy chuyển sang trả lời bằng chữ để gửi câu trả lời.');
       return;
     }
+    stopSpeak();
     if (submitTextAnswer(answer)) setAnswer('');
   };
 
@@ -278,9 +335,14 @@ export default function InterviewRoomPage() {
           <div className="space-y-3">
             {transcriptTurns.map((turn) => {
               const answerText =
-                turn.transcriptStatus === 'COMPLETED' && !turn.answerText?.trim()
+                turn.transcriptStatus === 'NO_SPEECH' ||
+                (turn.transcriptStatus === 'COMPLETED' && !turn.answerText?.trim())
                   ? 'Không nghe thấy lời nói'
-                  : turn.answerText?.trim() || 'Bản chép lời chưa có sẵn.';
+                  : turn.transcriptStatus === 'FAILED'
+                    ? 'Chưa nhận dạng được câu trả lời'
+                    : turn.transcriptStatus === 'PENDING'
+                      ? 'Đang chuyển thành chữ…'
+                      : turn.answerText?.trim() || 'Bản chép lời chưa có sẵn.';
               return (
                 <article key={turn.turnId} className="rounded-lg border border-slate-200 p-4">
                   <h2 className="text-sm font-semibold text-foreground">
@@ -336,7 +398,7 @@ export default function InterviewRoomPage() {
                     Câu {turn.order}: {turn.question}
                   </p>
                   <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">
-                    {turn.answerText || 'Câu trả lời bằng giọng nói đang được xử lý.'}
+                    {turn.answerText || 'Câu trả lời bằng giọng nói đã được lưu.'}
                   </p>
                 </div>
               ))}
@@ -351,62 +413,119 @@ export default function InterviewRoomPage() {
           ) : (
             <section className="space-y-4">
               <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-5">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-indigo-700">
-                  Câu hỏi phỏng vấn
-                </p>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
+                    Câu hỏi phỏng vấn
+                  </p>
+                  {hasVietnameseVoice && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 gap-1.5 bg-white"
+                      disabled={isVoiceRecording || isSubmitting}
+                      onClick={() => speak(currentQuestion.text)}
+                    >
+                      <Volume2
+                        className={cn('h-4 w-4', isSpeaking && 'animate-pulse text-primary')}
+                      />
+                      {isSpeaking ? 'Đang đọc…' : 'Nghe lại'}
+                    </Button>
+                  )}
+                </div>
                 <p className="text-base font-medium leading-relaxed text-slate-900">
                   {currentQuestion.text}
                 </p>
               </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label htmlFor="interview-answer" className="text-sm font-semibold text-foreground">
-                  Câu trả lời của bạn
-                </label>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={answerMode === 'TEXT'}
-                  onClick={() => setAnswerMode('TEXT')}
-                >
-                  Chuyển sang trả lời bằng chữ
-                </Button>
-              </div>
-              <Textarea
-                id="interview-answer"
-                value={answer}
-                maxLength={3000}
-                disabled={isSubmitting || !isConnected}
-                placeholder="Nhập câu trả lời của bạn…"
-                onChange={(event) => setAnswer(event.target.value)}
-                onPaste={(event) => {
-                  event.preventDefault();
-                  toast.info('Vui lòng tự nhập câu trả lời, không dán nội dung.');
-                }}
-              />
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Vui lòng tự nhập câu trả lời; thao tác dán bị tắt.</span>
-                <span>{answer.length}/3000</span>
-              </div>
-              <Button
-                className="w-full gap-2 sm:w-auto"
-                disabled={
-                  !answer.trim() ||
-                  answer.length > 3000 ||
-                  isSubmitting ||
-                  isPreparing ||
-                  !isConnected ||
-                  answerMode !== 'TEXT'
-                }
-                onClick={handleSubmitAnswer}
-              >
-                {isSubmitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                {answerMode === 'TEXT' ? (
+                  <label htmlFor="interview-answer" className="text-sm font-semibold text-foreground">
+                    Câu trả lời của bạn
+                  </label>
                 ) : (
-                  <Send className="h-4 w-4" />
+                  <span className="text-sm font-semibold text-foreground">
+                    Trả lời bằng giọng nói
+                  </span>
                 )}
-                Gửi câu trả lời
-              </Button>
+
+                {answerMode === 'VOICE' ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isVoiceRecording || isSubmitting}
+                    onClick={handleSwitchToText}
+                  >
+                    Chuyển sang trả lời bằng chữ
+                  </Button>
+                ) : voiceSupported ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isSubmitting}
+                    onClick={() => setAnswerMode('VOICE')}
+                  >
+                    <Mic className="mr-1.5 h-4 w-4" />
+                    Trả lời bằng giọng nói
+                  </Button>
+                ) : (
+                  <Button type="button" size="sm" variant="outline" disabled>
+                    Chuyển sang trả lời bằng chữ
+                  </Button>
+                )}
+              </div>
+
+              {answerMode === 'VOICE' ? (
+                <VoiceAnswerRecorder
+                  interviewId={interviewId}
+                  turnId={currentQuestion.turnId}
+                  disabled={!isConnected || isSubmitting || isPreparing}
+                  onBeforeRecord={handleBeforeRecord}
+                  onRecordingChange={setIsVoiceRecording}
+                  onAnswerSubmitted={({ turnId }) => submitVoiceAnswer(turnId)}
+                  onSwitchToText={handleSwitchToText}
+                  onSyncState={requestState}
+                />
+              ) : (
+                <>
+                  <Textarea
+                    id="interview-answer"
+                    value={answer}
+                    maxLength={3000}
+                    disabled={isSubmitting || !isConnected}
+                    placeholder="Nhập câu trả lời của bạn…"
+                    onChange={(event) => setAnswer(event.target.value)}
+                    onPaste={(event) => {
+                      event.preventDefault();
+                      toast.info('Vui lòng tự nhập câu trả lời, không dán nội dung.');
+                    }}
+                  />
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>Vui lòng tự nhập câu trả lời; thao tác dán bị tắt.</span>
+                    <span>{answer.length}/3000</span>
+                  </div>
+                  <Button
+                    className="w-full gap-2 sm:w-auto"
+                    disabled={
+                      !answer.trim() ||
+                      answer.length > 3000 ||
+                      isSubmitting ||
+                      isPreparing ||
+                      !isConnected
+                    }
+                    onClick={handleSubmitAnswer}
+                  >
+                    {isSubmitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                    Gửi câu trả lời
+                  </Button>
+                </>
+              )}
             </section>
           )}
         </Card>
@@ -442,7 +561,10 @@ export default function InterviewRoomPage() {
                 label="Thời lượng dự kiến"
                 value={`${Math.max(3, questionCount * 2)}–${Math.max(5, questionCount * 3)} phút`}
               />
-              <InfoTile label="Hình thức trả lời" value="Nhập câu trả lời bằng chữ" />
+              <InfoTile
+                label="Hình thức trả lời"
+                value="Giọng nói (có thể chuyển sang chữ khi cần)"
+              />
               <InfoTile
                 label="Hạn tham gia (7 ngày từ khi mời)"
                 value={formatDeadline(state.inviteExpiresAt)}
@@ -480,15 +602,15 @@ export default function InterviewRoomPage() {
                 </div>
                 <span className="text-xs text-muted-foreground">{micMessage}</span>
               </div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-[width]"
-                  style={{ width: `${micLevel}%` }}
-                />
-              </div>
+              <AudioLevelBar
+                className="mt-3"
+                volume={micVolume}
+                active={micReady}
+                label="Mức âm lượng kiểm tra micro"
+              />
               <p className="mt-3 text-xs text-muted-foreground">
-                Phòng phỏng vấn hiện hỗ trợ trả lời bằng chữ. Bạn có thể tiếp tục nếu không có micro
-                hoặc không muốn cấp quyền.
+                Phỏng vấn bằng giọng nói là chế độ mặc định. Nếu không có micro hoặc gặp sự cố, bạn
+                vẫn có thể chuyển sang trả lời bằng chữ bất kỳ lúc nào.
               </p>
             </div>
 

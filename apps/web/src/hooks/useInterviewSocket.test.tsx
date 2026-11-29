@@ -69,6 +69,9 @@ describe('useInterviewSocket', () => {
         email: 'candidate@example.com',
         fullName: 'Candidate',
         role: 'CANDIDATE',
+        phone: null,
+        bio: null,
+        avatarUrl: null,
         createdAt: '2026-01-01',
       },
     });
@@ -126,6 +129,48 @@ describe('useInterviewSocket', () => {
       turnId: 'turn-1',
       source: 'TEXT',
       text: 'Answer',
+    });
+    unmount();
+  });
+
+  it('gửi interview:answer { turnId, source: VOICE } không có text và cập nhật optimistic answeredTurns', () => {
+    const { result, unmount } = renderHook(() => useInterviewSocket({ interviewId: 'iv-1' }));
+    act(() => {
+      socketMocks.socket.connected = true;
+      socketMocks.handlers.get('connect')?.();
+      socketMocks.handlers.get('interview:state')?.({
+        interviewId: 'iv-1',
+        status: 'INTERVIEWING',
+        phase: 'IN_PROGRESS',
+        inviteExpiresAt: '2026-12-01',
+        sessionExpiresAt: '2026-12-02',
+        expiresAt: '2026-12-01',
+        isExpired: false,
+        recordingConsentAt: '2026-11-28',
+        startedAt: '2026-11-28',
+        completedAt: null,
+        transcriptStatus: 'NONE',
+        processingDelayed: false,
+        totalQuestions: 2,
+        currentQuestion: { turnId: 'turn-1', order: 1, total: 2, text: 'Câu 1?' },
+        answeredTurns: [],
+      });
+    });
+
+    act(() => {
+      expect(result.current.submitVoiceAnswer('turn-1')).toBe(true);
+    });
+
+    expect(socketMocks.socket.emit).toHaveBeenLastCalledWith('interview:answer', {
+      turnId: 'turn-1',
+      source: 'VOICE',
+    });
+    expect(result.current.state?.currentQuestion).toBeNull();
+    expect(result.current.state?.answeredTurns[0]).toMatchObject({
+      turnId: 'turn-1',
+      source: 'VOICE',
+      answerText: null,
+      transcriptStatus: 'PENDING',
     });
     unmount();
   });
