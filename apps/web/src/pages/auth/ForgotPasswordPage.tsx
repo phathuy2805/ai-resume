@@ -1,26 +1,39 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, ArrowRight, KeyRound, Loader2, Mail, MailCheck } from 'lucide-react';
+import { useMutation } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  ArrowRight,
+  KeyRound,
+  Loader2,
+  Lock,
+  Mail,
+  MailCheck,
+  ShieldCheck,
+} from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { AuthPageHeader } from '@/components/auth/AuthPageHeader';
-import { Field, IconInput } from '@/components/common/FormField';
+import { forgotPassword, resetPassword } from '@/api/auth';
+import { AuthFormError, AuthPageHeader } from '@/components/auth/AuthPageHeader';
+import { Field, IconInput, PasswordInput } from '@/components/common/FormField';
 import { Button } from '@/components/ui/button';
-import { buttonVariants } from '@/components/ui/button-variants';
-import { forgotPasswordSchema, type ForgotPasswordFormValues } from '@/lib/schemas/auth.schema';
+import { toApiError } from '@/lib/apiError';
+import { handleFormError, notifyError } from '@/lib/errorUtils';
+import {
+  forgotPasswordSchema,
+  PASSWORD_RESET_OTP_LENGTH,
+  PASSWORD_RESET_OTP_TTL_MINUTES,
+  resetPasswordSchema,
+  type ForgotPasswordFormValues,
+  type ResetPasswordFormValues,
+} from '@/lib/schemas/auth.schema';
 
-/** Mô phỏng độ trễ mạng; thay bằng API thật khi BE có endpoint quên mật khẩu. */
-const SIMULATED_DELAY_MS = 800;
 const RESEND_COOLDOWN_S = 30;
 
-const NEXT_STEPS = [
-  'Mở email đặt lại mật khẩu trong hộp thư',
-  'Nhấn vào liên kết trong email',
-  'Tạo mật khẩu mới và đăng nhập lại',
-];
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Mã lỗi nghiệp vụ BE trả trong body (auth.error.ts). */
+const OTP_INVALID_OR_EXPIRED = 'OTP_INVALID_OR_EXPIRED';
+const OTP_TOO_MANY_ATTEMPTS = 'OTP_TOO_MANY_ATTEMPTS';
 
 function IconBadge({ tone, children }: { tone: 'primary' | 'success'; children: ReactNode }) {
   return (
@@ -48,92 +61,38 @@ function BackToLogin() {
   );
 }
 
-/**
- * Giao diện quên mật khẩu (chưa nối API).
- * TODO: gọi POST /auth/forgot-password khi BE hỗ trợ. Luôn hiển thị cùng một thông báo
- * thành công dù email có tồn tại hay không, để tránh lộ danh sách tài khoản.
- */
-export default function ForgotPasswordPage() {
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [cooldown, setCooldown] = useState(0);
-  const [resending, setResending] = useState(false);
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<ForgotPasswordFormValues>({
-    resolver: zodResolver(forgotPasswordSchema),
-  });
-
+function useCooldown(initial: number) {
+  const [cooldown, setCooldown] = useState(initial);
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = setTimeout(() => setCooldown((value) => value - 1), 1000);
     return () => clearTimeout(timer);
   }, [cooldown]);
+  return [cooldown, setCooldown] as const;
+}
 
-  const onSubmit = async ({ email }: ForgotPasswordFormValues) => {
-    await wait(SIMULATED_DELAY_MS);
-    setSentTo(email);
-    setCooldown(RESEND_COOLDOWN_S);
-  };
-
-  const resend = async () => {
-    setResending(true);
-    await wait(SIMULATED_DELAY_MS);
-    setResending(false);
-    setCooldown(RESEND_COOLDOWN_S);
-    toast.success('Đã gửi lại email đặt lại mật khẩu');
-  };
-
-  if (sentTo) {
-    return (
-      <div>
-        <IconBadge tone="success">
-          <MailCheck className="h-6 w-6" />
-        </IconBadge>
-        <AuthPageHeader
-          title="Kiểm tra hộp thư của bạn"
-          description={
-            <>
-              Nếu <span className="font-medium text-foreground">{sentTo}</span> đã được đăng ký, bạn
-              sẽ nhận được email hướng dẫn đặt lại mật khẩu trong vài phút.
-            </>
-          }
-        />
-
-        <ol className="mb-8 space-y-3 rounded-xl border border-border bg-secondary/50 p-4">
-          {NEXT_STEPS.map((step, index) => (
-            <li key={step} className="flex items-center gap-3 text-sm text-foreground">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-card text-xs font-semibold text-primary ring-1 ring-inset ring-primary/20">
-                {index + 1}
-              </span>
-              {step}
-            </li>
-          ))}
-        </ol>
-
-        <Link to="/login" className={buttonVariants({ size: 'lg', className: 'w-full' })}>
-          Quay lại đăng nhập
-        </Link>
-
-        <p className="mt-6 text-center text-muted-foreground">
-          Không nhận được email? Kiểm tra thư mục Spam hoặc{' '}
-          {cooldown > 0 ? (
-            <span className="font-medium text-slate-400">gửi lại sau {cooldown}s</span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void resend()}
-              disabled={resending}
-              className="font-medium text-primary hover:underline disabled:opacity-50"
-            >
-              {resending ? 'đang gửi…' : 'gửi lại'}
-            </button>
-          )}
-        </p>
-      </div>
-    );
-  }
+/** Bước 1: nhập email để nhận mã OTP. */
+function RequestOtpStep({
+  defaultEmail,
+  onSent,
+}: {
+  defaultEmail: string;
+  onSent: (email: string) => void;
+}) {
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors },
+  } = useForm<ForgotPasswordFormValues>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: defaultEmail },
+  });
+  const mutation = useMutation({
+    mutationFn: forgotPassword,
+    onSuccess: (_data, { email }) => onSent(email),
+    onError: (error) => handleFormError(error, setError, ['email']),
+  });
 
   return (
     <div>
@@ -142,9 +101,13 @@ export default function ForgotPasswordPage() {
       </IconBadge>
       <AuthPageHeader
         title="Quên mật khẩu?"
-        description="Đừng lo, nhập email đã đăng ký và chúng tôi sẽ gửi cho bạn liên kết để đặt lại mật khẩu."
+        description={`Đừng lo, nhập email đã đăng ký và chúng tôi sẽ gửi cho bạn mã xác nhận gồm ${PASSWORD_RESET_OTP_LENGTH} chữ số để đặt lại mật khẩu.`}
       />
-      <form className="flex flex-col gap-5" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form
+        className="flex flex-col gap-5"
+        onSubmit={handleSubmit(({ email }) => mutation.mutate({ email: email.trim() }))}
+        noValidate
+      >
         <Field id="email" label="Email" error={errors.email?.message}>
           <IconInput
             id="email"
@@ -158,15 +121,16 @@ export default function ForgotPasswordPage() {
             {...register('email')}
           />
         </Field>
-        <Button type="submit" size="lg" className="mt-1 w-full" disabled={isSubmitting}>
-          {isSubmitting ? (
+        <AuthFormError message={errors.root?.server?.message} />
+        <Button type="submit" size="lg" className="mt-1 w-full" disabled={mutation.isPending}>
+          {mutation.isPending ? (
             <>
               <Loader2 className="animate-spin" />
               Đang gửi…
             </>
           ) : (
             <>
-              Gửi liên kết đặt lại
+              Gửi mã xác nhận
               <ArrowRight />
             </>
           )}
@@ -177,4 +141,204 @@ export default function ForgotPasswordPage() {
       </div>
     </div>
   );
+}
+
+/** Bước 2: nhập OTP + mật khẩu mới. */
+function ResetPasswordStep({ email, onChangeEmail }: { email: string; onChangeEmail: () => void }) {
+  const navigate = useNavigate();
+  const [cooldown, setCooldown] = useCooldown(RESEND_COOLDOWN_S);
+  /** Nhập sai quá số lần cho phép: mã hiện tại không dùng được nữa, phải xin mã mới. */
+  const [locked, setLocked] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    clearErrors,
+    resetField,
+    setFocus,
+    formState: { errors },
+  } = useForm<ResetPasswordFormValues>({
+    resolver: zodResolver(resetPasswordSchema),
+    defaultValues: { otp: '', newPassword: '', confirmPassword: '' },
+  });
+
+  const resetMutation = useMutation({
+    mutationFn: resetPassword,
+    onSuccess: () => {
+      toast.success('Đặt lại mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.');
+      void navigate('/login', { replace: true, state: { passwordResetEmail: email } });
+    },
+    onError: (error) => {
+      const apiError = toApiError(error);
+      if (apiError.code === OTP_INVALID_OR_EXPIRED) {
+        setError('otp', { type: 'server', message: apiError.message });
+        setFocus('otp');
+      } else if (apiError.code === OTP_TOO_MANY_ATTEMPTS) {
+        setLocked(true);
+        resetField('otp');
+        setError('root.server', { type: 'server', message: apiError.message });
+      } else {
+        handleFormError(error, setError, ['otp', 'newPassword']);
+      }
+    },
+  });
+
+  const resendMutation = useMutation({
+    mutationFn: forgotPassword,
+    onSuccess: () => {
+      setCooldown(RESEND_COOLDOWN_S);
+      setLocked(false);
+      resetField('otp');
+      clearErrors();
+      toast.success('Đã gửi mã mới. Mã cũ sẽ không dùng được nữa.');
+    },
+    onError: notifyError,
+  });
+
+  const otpField = register('otp');
+  const pending = resetMutation.isPending;
+
+  return (
+    <div>
+      <IconBadge tone="success">
+        <MailCheck className="h-6 w-6" />
+      </IconBadge>
+      <AuthPageHeader
+        title="Nhập mã xác nhận"
+        description={
+          <>
+            Nếu <span className="font-medium text-foreground">{email}</span> đã được đăng ký, bạn sẽ
+            nhận được mã gồm {PASSWORD_RESET_OTP_LENGTH} chữ số trong vài phút. Mã có hiệu lực trong{' '}
+            {PASSWORD_RESET_OTP_TTL_MINUTES} phút.{' '}
+            <button
+              type="button"
+              onClick={onChangeEmail}
+              className="font-medium text-primary hover:underline"
+            >
+              Đổi email
+            </button>
+          </>
+        }
+      />
+
+      <form
+        className="flex flex-col gap-5"
+        onSubmit={handleSubmit(({ otp, newPassword }) =>
+          resetMutation.mutate({ email, otp: otp.trim(), newPassword }),
+        )}
+        noValidate
+      >
+        <Field id="otp" label="Mã xác nhận" error={errors.otp?.message}>
+          <IconInput
+            id="otp"
+            icon={ShieldCheck}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={PASSWORD_RESET_OTP_LENGTH}
+            placeholder={'•'.repeat(PASSWORD_RESET_OTP_LENGTH)}
+            className="h-11 font-mono text-base tracking-[0.4em]"
+            autoFocus
+            disabled={locked}
+            aria-invalid={!!errors.otp}
+            {...otpField}
+            onChange={(event) => {
+              // Chỉ giữ chữ số (người dùng hay dán cả khoảng trắng từ email).
+              event.target.value = event.target.value
+                .replace(/\D/g, '')
+                .slice(0, PASSWORD_RESET_OTP_LENGTH);
+              void otpField.onChange(event);
+            }}
+          />
+        </Field>
+        <Field
+          id="newPassword"
+          label="Mật khẩu mới"
+          error={errors.newPassword?.message}
+          hint="Tối thiểu 8 ký tự"
+        >
+          <PasswordInput
+            id="newPassword"
+            icon={Lock}
+            autoComplete="new-password"
+            placeholder="Nhập mật khẩu mới"
+            className="h-11"
+            aria-invalid={!!errors.newPassword}
+            {...register('newPassword')}
+          />
+        </Field>
+        <Field
+          id="confirmPassword"
+          label="Nhập lại mật khẩu mới"
+          error={errors.confirmPassword?.message}
+        >
+          <PasswordInput
+            id="confirmPassword"
+            icon={Lock}
+            autoComplete="new-password"
+            placeholder="Nhập lại mật khẩu mới"
+            className="h-11"
+            aria-invalid={!!errors.confirmPassword}
+            {...register('confirmPassword')}
+          />
+        </Field>
+        <AuthFormError message={errors.root?.server?.message} />
+        <Button type="submit" size="lg" className="mt-1 w-full" disabled={pending || locked}>
+          {pending ? (
+            <>
+              <Loader2 className="animate-spin" />
+              Đang đặt lại…
+            </>
+          ) : (
+            <>
+              Đặt lại mật khẩu
+              <ArrowRight />
+            </>
+          )}
+        </Button>
+      </form>
+
+      <p className="mt-6 text-center text-muted-foreground">
+        Không nhận được mã? Kiểm tra thư mục Spam hoặc{' '}
+        {cooldown > 0 ? (
+          <span className="font-medium text-slate-400">gửi lại sau {cooldown}s</span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => resendMutation.mutate({ email })}
+            disabled={resendMutation.isPending}
+            className="font-medium text-primary hover:underline disabled:opacity-50"
+          >
+            {resendMutation.isPending ? 'đang gửi…' : 'gửi lại mã'}
+          </button>
+        )}
+      </p>
+      <div className="mt-6 text-center">
+        <BackToLogin />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Quên mật khẩu bằng OTP: POST /auth/forgot-password gửi mã về email, rồi
+ * POST /auth/reset-password với email + mã + mật khẩu mới. BE luôn trả cùng một
+ * thông báo ở bước 1 để không lộ email nào đã đăng ký.
+ */
+export default function ForgotPasswordPage() {
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [lastEmail, setLastEmail] = useState('');
+
+  if (sentTo) {
+    return (
+      <ResetPasswordStep
+        key={sentTo}
+        email={sentTo}
+        onChangeEmail={() => {
+          setLastEmail(sentTo);
+          setSentTo(null);
+        }}
+      />
+    );
+  }
+  return <RequestOtpStep defaultEmail={lastEmail} onSent={setSentTo} />;
 }

@@ -26,3 +26,15 @@ export type RegisterResponse = UserProfile;
 export interface LogoutResponse {
   message: string;
 }
+/** Response chỉ gồm thông báo (forgot-password, reset-password, change-password). */
+export interface MessageResponse {
+  message: string;
+}
+export interface ForgotPasswordRequest {
+  email: string;
+}
+export interface ResetPasswordRequest {
+  email: string;
+  otp: string;
+  newPassword: string;
+}

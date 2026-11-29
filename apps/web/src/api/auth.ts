@@ -12,7 +12,10 @@ import type { ApiResponse } from '@/types/api';
 import type {
   AuthResponse,
   AuthResult,
+  ForgotPasswordRequest,
   LoginRequest,
+  MessageResponse,
+  ResetPasswordRequest,
   RegisterRequest,
   RegisterResponse,
   LogoutResponse,
@@ -51,6 +54,18 @@ export function register(body: RegisterRequest): Promise<RegisterResponse> {
 }
 export async function getMe(signal?: AbortSignal): Promise<UserProfile> {
   return unwrap((await apiClient.get<ApiResponse<UserProfile>>('/auth/me', { signal })).data);
+}
+/** Gửi mã OTP về email. BE luôn trả cùng một thông báo dù email có tồn tại hay không. */
+export async function forgotPassword(body: ForgotPasswordRequest): Promise<MessageResponse> {
+  return unwrap(
+    (await authTransport.post<ApiResponse<MessageResponse>>('/auth/forgot-password', body)).data,
+  );
+}
+/** Đặt lại mật khẩu bằng OTP. BE thu hồi mọi phiên đăng nhập và xoá refresh cookie. */
+export async function resetPassword(body: ResetPasswordRequest): Promise<MessageResponse> {
+  return unwrap(
+    (await authTransport.post<ApiResponse<MessageResponse>>('/auth/reset-password', body)).data,
+  );
 }
 export function logout(): Promise<LogoutResponse> {
   const task = runSessionChange(async () =>
