@@ -17,12 +17,16 @@ const session: AuthContextValue = {
     fullName: 'Ứng viên thử',
     role: 'CANDIDATE',
     createdAt: '2026-11-01',
+    phone: null,
+    bio: null,
+    avatarUrl: null,
   },
   isLoading: false,
   error: null,
   retry: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
+  updateUser: vi.fn(),
 };
 
 function mockQuery(partial: Partial<QueryResult>) {

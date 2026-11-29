@@ -7,6 +7,8 @@ export interface AuthContextValue {
   error: Error | null;
   retry: () => Promise<unknown>;
   login: (user: UserProfile, accessToken: string) => void;
+  /** Ghi profile mới (sau khi sửa hồ sơ / ảnh đại diện) mà không đổi phiên đăng nhập. */
+  updateUser: (user: UserProfile) => void;
   logout: () => Promise<void>;
 }
 

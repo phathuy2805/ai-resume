@@ -12,10 +12,12 @@ import type { ApiResponse } from '@/types/api';
 import type {
   AuthResponse,
   AuthResult,
+  ChangePasswordRequest,
   ForgotPasswordRequest,
   LoginRequest,
   MessageResponse,
   ResetPasswordRequest,
+  UpdateProfileRequest,
   RegisterRequest,
   RegisterResponse,
   LogoutResponse,
@@ -54,6 +56,34 @@ export function register(body: RegisterRequest): Promise<RegisterResponse> {
 }
 export async function getMe(signal?: AbortSignal): Promise<UserProfile> {
   return unwrap((await apiClient.get<ApiResponse<UserProfile>>('/auth/me', { signal })).data);
+}
+/** Cập nhật từng phần họ tên / số điện thoại / giới thiệu. */
+export async function updateProfile(body: UpdateProfileRequest): Promise<UserProfile> {
+  return parseUserProfile(
+    unwrap((await apiClient.patch<ApiResponse<UserProfile>>('/auth/me', body)).data),
+  );
+}
+/** Tải lên / thay ảnh đại diện (JPG, PNG, WebP tối đa 2MB). */
+export async function uploadAvatar(file: File): Promise<UserProfile> {
+  const body = new FormData();
+  body.append('file', file);
+  return parseUserProfile(
+    unwrap((await apiClient.post<ApiResponse<UserProfile>>('/auth/me/avatar', body)).data),
+  );
+}
+export async function deleteAvatar(): Promise<UserProfile> {
+  return parseUserProfile(
+    unwrap((await apiClient.delete<ApiResponse<UserProfile>>('/auth/me/avatar')).data),
+  );
+}
+/**
+ * Đổi mật khẩu. BE thu hồi mọi refresh token cũ (các thiết bị khác bị đăng xuất) và đặt
+ * refresh cookie mới cho thiết bị này; access token hiện tại vẫn dùng được nên không cần đăng nhập lại.
+ */
+export async function changePassword(body: ChangePasswordRequest): Promise<MessageResponse> {
+  return unwrap(
+    (await apiClient.patch<ApiResponse<MessageResponse>>('/auth/change-password', body)).data,
+  );
 }
 /** Gửi mã OTP về email. BE luôn trả cùng một thông báo dù email có tồn tại hay không. */
 export async function forgotPassword(body: ForgotPasswordRequest): Promise<MessageResponse> {

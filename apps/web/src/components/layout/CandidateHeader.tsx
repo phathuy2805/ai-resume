@@ -41,7 +41,7 @@ export default function CandidateHeader() {
           </nav>
         </div>
         <div className="flex items-center gap-1">
-          <UserMenu showDetails={false} />
+          <UserMenu />
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger
               className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"

@@ -12,6 +12,7 @@ import CandidateJobsPage from '@/pages/candidate/CandidateJobsPage';
 import CandidateJobDetailPage from '@/pages/candidate/CandidateJobDetailPage';
 import CompanyPage from '@/pages/CompanyPage';
 import NotFoundPage from '@/pages/NotFoundPage';
+import ProfilePage from '@/pages/ProfilePage';
 import HRApplicationDetailPage from '@/pages/hr/HRApplicationDetailPage';
 import HRCandidatesPage from '@/pages/hr/HRCandidatesPage';
 import HRCompanySettingsPage from '@/pages/hr/HRCompanySettingsPage';
@@ -51,6 +52,7 @@ export const router = createBrowserRouter([
           { path: 'applications/:id', element: <HRApplicationDetailPage /> },
           { path: 'stats', element: <HRStatsPage /> },
           { path: 'company', element: <HRCompanySettingsPage /> },
+          { path: 'account', element: <ProfilePage /> },
           { path: 'jobs/new', element: <HRCreateJobPage /> },
           { path: 'jobs/:id', element: <HRJobDetailPage /> },
           { path: 'jobs/:id/edit', element: <HREditJobPage /> },
@@ -71,6 +73,7 @@ export const router = createBrowserRouter([
           { path: 'applications', element: <CandidateApplicationsPage /> },
           { path: 'applications/:id/feedback', element: <CandidateFeedbackPlaceholderPage /> },
           { path: 'interviews/:id', element: <CandidateInterviewPlaceholderPage /> },
+          { path: 'account', element: <ProfilePage /> },
         ],
       },
     ],

@@ -20,6 +20,9 @@ const profile = {
   fullName: 'Test',
   role: 'HR',
   createdAt: '2026-11-12',
+  phone: null,
+  bio: null,
+  avatarUrl: null,
 };
 const envelope = (token = 'new') => ({
   data: { accessToken: token, user: profile },
