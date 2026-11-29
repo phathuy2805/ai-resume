@@ -106,6 +106,7 @@ function buildEvaluationOutput(
     communicationScore: 70,
     relevanceScore: 75,
     evidenceScore: 65,
+    totalScore: 74,
     feedbackSummary: 'Ứng viên có nền tảng kỹ thuật tốt nhưng bỏ trống câu xử lý sự cố.',
     evidenceQuotes: {
       technical: {
@@ -221,7 +222,7 @@ describe('InterviewProcessingService', () => {
     expect(uploadedTxt).toContain('Backend Engineer');
     expect(uploadedTxt).toContain('Không ghi nhận được giọng nói');
 
-    // weighted: 80*0.4 + 70*0.2 + 75*0.2 + 65*0.2 = 32 + 14 + 15 + 13 = 74 >= 60 -> PASS
+    // totalScore do @hireflow/ai tính (74) >= 60 -> PASS
     expect(repo.saveEvaluationResult).toHaveBeenCalledWith(
       expect.objectContaining({
         interviewId: INTERVIEW_ID,
@@ -248,6 +249,7 @@ describe('InterviewProcessingService', () => {
         communicationScore: 50,
         relevanceScore: 55,
         evidenceScore: 45,
+        totalScore: 46,
       }),
     );
 
