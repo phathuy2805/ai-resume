@@ -6,7 +6,7 @@ import ForgotPasswordPage from '@/pages/auth/ForgotPasswordPage';
 import LoginPage from '@/pages/auth/LoginPage';
 import RegisterPage from '@/pages/auth/RegisterPage';
 import CandidateApplicationsPage from '@/pages/candidate/CandidateApplicationsPage';
-import CandidateFeedbackPlaceholderPage from '@/pages/candidate/CandidateFeedbackPlaceholderPage';
+import CandidateFeedbackPage from '@/pages/candidate/CandidateFeedbackPage';
 import InterviewRoomPage from '@/pages/candidate/InterviewRoomPage';
 import CandidateJobsPage from '@/pages/candidate/CandidateJobsPage';
 import CandidateJobDetailPage from '@/pages/candidate/CandidateJobDetailPage';
@@ -71,7 +71,7 @@ export const router = createBrowserRouter([
         element: <ProtectedRoute allowedRoles={['CANDIDATE']} />,
         children: [
           { path: 'applications', element: <CandidateApplicationsPage /> },
-          { path: 'applications/:id/feedback', element: <CandidateFeedbackPlaceholderPage /> },
+          { path: 'applications/:id/feedback', element: <CandidateFeedbackPage /> },
           { path: 'account', element: <ProfilePage /> },
           { path: 'interviews/:interviewId', element: <InterviewRoomPage /> },
         ],

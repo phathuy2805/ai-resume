@@ -27,6 +27,8 @@ export const queryKeys = {
   // Namespace only; no interview endpoint has been assumed or implemented.
   interviews: {
     all: ['interviews'] as const,
+    application: (applicationId: string) => ['interviews', 'application', applicationId] as const,
     transcript: (id: string) => ['interviews', id, 'transcript'] as const,
+    feedback: (applicationId: string) => ['applications', 'feedback', applicationId] as const,
   },
 };

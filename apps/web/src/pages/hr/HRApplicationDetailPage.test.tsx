@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as applicationsApi from '@/api/applications';
 import * as useApplicationDetailModule from '@/hooks/useApplicationDetail';
+import * as interviewEvaluationHooks from '@/hooks/useInterviewEvaluation';
 import HRApplicationDetailPage from './HRApplicationDetailPage';
 import { ApiError } from '@/types/api';
 import type { ApplicationDetail } from '@/types/applications';
@@ -102,10 +103,13 @@ function setupMocks(detail: Partial<ApplicationDetail> = {}) {
   } as unknown as DecideMutationReturn);
 }
 
-function renderComponent(ui: ReactElement = <HRApplicationDetailPage />) {
+function renderComponent(
+  ui: ReactElement = <HRApplicationDetailPage />,
+  initialEntry = '/hr/applications/app-100',
+) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/hr/applications/app-100']}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route path="/hr/applications/:id" element={ui} />
         </Routes>
@@ -124,6 +128,51 @@ afterEach(() => {
 });
 
 describe('HRApplicationDetailPage', () => {
+  it('mặc định mở tab Phỏng vấn khi hồ sơ đã qua vòng CV', () => {
+    setupMocks({ status: 'INTERVIEWING' });
+    vi.spyOn(interviewEvaluationHooks, 'useApplicationInterview').mockReturnValue({
+      data: undefined,
+      isPending: true,
+      isError: false,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof interviewEvaluationHooks.useApplicationInterview>);
+    vi.spyOn(interviewEvaluationHooks, 'useDecideInterview').mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof interviewEvaluationHooks.useDecideInterview>);
+    vi.spyOn(interviewEvaluationHooks, 'useReEvaluateInterview').mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof interviewEvaluationHooks.useReEvaluateInterview>);
+
+    renderComponent();
+
+    expect(screen.getByRole('status', { name: 'Đang tải dữ liệu phỏng vấn' })).toBeDefined();
+    expect(screen.queryByText('Điểm thành phần chi tiết')).toBeNull();
+  });
+
+  it('mở tab Phỏng vấn khi URL có query tab=interview', () => {
+    setupMocks();
+    vi.spyOn(interviewEvaluationHooks, 'useApplicationInterview').mockReturnValue({
+      data: undefined,
+      isPending: true,
+      isError: false,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof interviewEvaluationHooks.useApplicationInterview>);
+    vi.spyOn(interviewEvaluationHooks, 'useDecideInterview').mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof interviewEvaluationHooks.useDecideInterview>);
+    vi.spyOn(interviewEvaluationHooks, 'useReEvaluateInterview').mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof interviewEvaluationHooks.useReEvaluateInterview>);
+
+    renderComponent(<HRApplicationDetailPage />, '/hr/applications/app-100?tab=interview');
+
+    expect(screen.getByRole('status', { name: 'Đang tải dữ liệu phỏng vấn' })).toBeDefined();
+  });
+
   it('hiển thị đầy đủ thông tin Header Card (tên, email, vị trí, điểm số, đề xuất)', () => {
     setupMocks();
     renderComponent();
@@ -250,6 +299,7 @@ describe('HRApplicationDetailPage', () => {
     });
 
     renderComponent();
+    fireEvent.click(screen.getByRole('button', { name: 'Hồ sơ CV' }));
 
     expect(screen.queryByRole('button', { name: /Duyệt \(mời phỏng vấn\)/ })).toBeNull();
     expect(screen.getByText('HR Leader')).toBeDefined();
@@ -265,7 +315,7 @@ describe('HRApplicationDetailPage (hook thật)', () => {
   function renderPage(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/hr/applications/app-100']}>
+        <MemoryRouter initialEntries={['/hr/applications/app-100?tab=cv']}>
           <Routes>
             <Route path="/hr/applications/:id" element={<HRApplicationDetailPage />} />
           </Routes>
@@ -295,7 +345,7 @@ describe('HRApplicationDetailPage (hook thật)', () => {
     toastError = vi.spyOn(toast, 'error').mockReturnValue('');
   });
 
-  it('Duyệt: gửi quyết định kèm ghi chú, báo thành công, đóng hộp và hiện người quyết định', async () => {
+  it('Duyệt: gửi quyết định kèm ghi chú và lời nhắn, báo thành công, đóng hộp', async () => {
     const get = mockGet();
     const decide = vi.spyOn(applicationsApi, 'decideApplication').mockImplementation(async () => {
       get.mockResolvedValue({ ...mockDetail, ...decided });
@@ -314,11 +364,18 @@ describe('HRApplicationDetailPage (hook thật)', () => {
     const note = screen.getByLabelText(/Ghi chú của HR/) as HTMLTextAreaElement;
     expect(note.maxLength).toBe(1000);
     fireEvent.change(note, { target: { value: '  Phù hợp  ' } });
+    const candidateMessage = screen.getByLabelText(/Lời nhắn gửi ứng viên/) as HTMLTextAreaElement;
+    expect(candidateMessage.maxLength).toBe(500);
+    fireEvent.change(candidateMessage, { target: { value: '  Hẹn gặp bạn ở vòng tiếp theo.  ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Duyệt hồ sơ' }));
 
     expect(await screen.findByText('HR Leader')).toBeDefined();
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(decide).toHaveBeenCalledWith('app-100', { decision: 'APPROVE', note: 'Phù hợp' });
+    expect(decide).toHaveBeenCalledWith('app-100', {
+      decision: 'APPROVE',
+      note: 'Phù hợp',
+      candidateMessage: 'Hẹn gặp bạn ở vòng tiếp theo.',
+    });
     expect(toastSuccess).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: /Duyệt \(mời phỏng vấn\)/ })).toBeNull();
   });

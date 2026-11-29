@@ -166,6 +166,7 @@ export interface ApplicationDetail {
 export interface DecideApplicationPayload {
   decision: 'APPROVE' | 'REJECT';
   note?: string;
+  candidateMessage?: string;
 }
 
 export interface DecisionResult {
