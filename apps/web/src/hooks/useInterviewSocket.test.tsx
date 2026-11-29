@@ -70,6 +70,9 @@ describe('useInterviewSocket', () => {
         fullName: 'Candidate',
         role: 'CANDIDATE',
         createdAt: '2026-01-01',
+        phone: null,
+        bio: null,
+        avatarUrl: null,
       },
     });
     const { unmount } = renderHook(() => useInterviewSocket({ interviewId: 'iv-1' }));

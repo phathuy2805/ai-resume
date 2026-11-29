@@ -141,14 +141,14 @@ describe('InterviewRoomPage', () => {
       state: makeState('SUBMITTED'),
       transcriptResult: {
         data: {
-          transcriptStatus: 'COMPLETED',
+          status: 'READY',
           turns: [
             {
-              turnId: 'turn-1',
               order: 1,
               question: 'Bạn hãy giới thiệu.',
+              source: 'VOICE',
               answerText: null,
-              transcriptStatus: 'COMPLETED',
+              transcriptStatus: 'NO_SPEECH',
             },
           ],
         },
@@ -162,7 +162,7 @@ describe('InterviewRoomPage', () => {
     expect(screen.getByText('Không nghe thấy lời nói')).toBeDefined();
   });
 
-  it('falls back to answeredTurns when transcript endpoint returns 404', () => {
+  it('falls back to the socket state when transcript endpoint fails', () => {
     pageMocks.socketResult = {
       ...pageMocks.socketResult,
       state: makeState('SUBMITTED', {
@@ -187,8 +187,34 @@ describe('InterviewRoomPage', () => {
       },
     };
     renderPage();
-    expect(screen.getByText(/API transcript chưa khả dụng/)).toBeDefined();
+    expect(screen.getByText(/Không tải được transcript từ API/)).toBeDefined();
     expect(screen.getByText('Tôi là ứng viên.')).toBeDefined();
+  });
+
+  it('shows when a voice answer could not be recognized', () => {
+    pageMocks.socketResult = {
+      ...pageMocks.socketResult,
+      state: makeState('SUBMITTED'),
+      transcriptResult: {
+        data: {
+          status: 'READY',
+          turns: [
+            {
+              order: 1,
+              question: 'Bạn hãy giới thiệu.',
+              source: 'VOICE',
+              answerText: null,
+              transcriptStatus: 'FAILED',
+            },
+          ],
+        },
+        isPending: false,
+        isError: false,
+        isNotFound: false,
+      },
+    };
+    renderPage();
+    expect(screen.getByText('Chưa nhận dạng được câu trả lời')).toBeDefined();
   });
 
   it('shows a clear expired state', () => {

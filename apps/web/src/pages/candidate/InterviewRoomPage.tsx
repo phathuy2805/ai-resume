@@ -143,21 +143,14 @@ export default function InterviewRoomPage() {
   }, [state?.phase]);
 
   const transcriptTurns = useMemo(() => {
-    if (transcriptQuery.data?.transcriptStatus === 'COMPLETED') {
-      return transcriptQuery.data.turns;
-    }
+    if (transcriptQuery.data) return transcriptQuery.data.turns;
     return (
       state?.answeredTurns.map((turn) => ({
-        turnId: turn.turnId,
         order: turn.order,
         question: turn.question,
         answerText: turn.answerText,
-        transcriptStatus:
-          turn.transcriptStatus === 'NO_SPEECH'
-            ? ('COMPLETED' as const)
-            : turn.transcriptStatus === 'DONE'
-              ? ('COMPLETED' as const)
-              : ('PENDING' as const),
+        source: turn.source,
+        transcriptStatus: turn.source === 'TEXT' ? 'DONE' : turn.transcriptStatus,
       })) ?? []
     );
   }, [state?.answeredTurns, transcriptQuery.data]);
@@ -227,14 +220,12 @@ export default function InterviewRoomPage() {
   const currentQuestion = state.currentQuestion;
 
   if (state.phase === 'SUBMITTED') {
-    const transcriptReady = transcriptQuery.data?.transcriptStatus === 'COMPLETED';
+    const transcriptReady = transcriptQuery.data?.status === 'READY';
     const isConverting =
-      !transcriptQuery.isNotFound &&
       !transcriptReady &&
       !transcriptQuery.isError &&
       (transcriptQuery.isPending ||
-        transcriptQuery.data?.transcriptStatus === 'PENDING' ||
-        transcriptQuery.data?.transcriptStatus === 'PROCESSING' ||
+        transcriptQuery.data?.status === 'PROCESSING' ||
         state.transcriptStatus === 'TRANSCRIBING');
     return (
       <RoomShell interviewId={interviewId}>
@@ -256,33 +247,27 @@ export default function InterviewRoomPage() {
               Đang chuyển câu trả lời thành chữ…
             </div>
           )}
-          {transcriptQuery.isNotFound && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              API transcript chưa khả dụng; đang hiển thị dữ liệu đã nhận từ phiên phỏng vấn.
-            </p>
-          )}
-          {transcriptQuery.isError && !transcriptQuery.isNotFound && (
+          {transcriptQuery.isError && (
             <p
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+              className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
             >
-              Không tải được transcript. Đang hiển thị dữ liệu dự phòng từ phiên phỏng vấn.
-            </p>
-          )}
-          {transcriptQuery.data?.transcriptStatus === 'FAILED' && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              Chưa thể chuyển một số câu trả lời thành chữ; đang hiển thị dữ liệu đã nhận từ phiên.
+              Không tải được transcript từ API; đang hiển thị dữ liệu phiên hiện có.
             </p>
           )}
 
           <div className="space-y-3">
             {transcriptTurns.map((turn) => {
               const answerText =
-                turn.transcriptStatus === 'COMPLETED' && !turn.answerText?.trim()
+                turn.transcriptStatus === 'NO_SPEECH'
                   ? 'Không nghe thấy lời nói'
-                  : turn.answerText?.trim() || 'Bản chép lời chưa có sẵn.';
+                  : turn.transcriptStatus === 'FAILED'
+                    ? 'Chưa nhận dạng được câu trả lời'
+                    : turn.transcriptStatus === 'PENDING'
+                      ? 'Đang chuyển câu trả lời thành chữ…'
+                      : turn.answerText?.trim() || 'Chưa có câu trả lời.';
               return (
-                <article key={turn.turnId} className="rounded-lg border border-slate-200 p-4">
+                <article key={turn.order} className="rounded-lg border border-slate-200 p-4">
                   <h2 className="text-sm font-semibold text-foreground">
                     Câu {turn.order}: {turn.question}
                   </h2>

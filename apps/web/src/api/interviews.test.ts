@@ -4,21 +4,21 @@ import { ApiError } from '@/types/api';
 import { getInterviewTranscript, mapInterviewTranscript } from './interviews';
 
 const transcript = {
-  transcriptStatus: 'COMPLETED',
+  status: 'READY',
   turns: [
     {
-      turnId: 'turn-2',
       order: 2,
       question: 'Câu hỏi hai',
+      source: 'VOICE',
       answerText: null,
-      transcriptStatus: 'COMPLETED',
+      transcriptStatus: 'NO_SPEECH',
     },
     {
-      turnId: 'turn-1',
       order: 1,
       question: 'Câu hỏi một',
+      source: 'TEXT',
       answerText: 'Trả lời chữ',
-      transcriptStatus: 'COMPLETED',
+      transcriptStatus: 'DONE',
     },
   ],
 };
@@ -26,14 +26,36 @@ const transcript = {
 afterEach(() => vi.restoreAllMocks());
 
 describe('interview transcript API', () => {
-  it('maps and orders transcript turns by question order', () => {
-    expect(mapInterviewTranscript(transcript).turns.map((turn) => turn.order)).toEqual([1, 2]);
+  it('maps the backend response shape and orders transcript turns by question order', () => {
+    expect(mapInterviewTranscript(transcript)).toEqual({
+      status: 'READY',
+      turns: [
+        {
+          order: 1,
+          question: 'Câu hỏi một',
+          source: 'TEXT',
+          answerText: 'Trả lời chữ',
+          transcriptStatus: 'DONE',
+        },
+        {
+          order: 2,
+          question: 'Câu hỏi hai',
+          source: 'VOICE',
+          answerText: null,
+          transcriptStatus: 'NO_SPEECH',
+        },
+      ],
+    });
   });
 
   it('rejects malformed transcript data as an API contract error', () => {
-    expect(() => mapInterviewTranscript({ transcriptStatus: 'UNKNOWN', turns: [] })).toThrow(
-      ApiError,
-    );
+    expect(() => mapInterviewTranscript({ status: 'UNKNOWN', turns: [] })).toThrow(ApiError);
+    expect(() =>
+      mapInterviewTranscript({
+        status: 'READY',
+        turns: [{ order: 1, question: 'Câu hỏi', source: 'VOICE', answerText: null }],
+      }),
+    ).toThrow(ApiError);
   });
 
   it('calls the candidate transcript endpoint and maps its data envelope', async () => {
