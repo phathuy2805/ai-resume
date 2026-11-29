@@ -23,6 +23,7 @@ const SAMPLE_PARSED_CV: ParsedCv = {
   experiences: [],
   education: [],
   projects: [],
+  certifications: [],
   totalYearsExperience: 3,
   languages: ['Vietnamese'],
 };

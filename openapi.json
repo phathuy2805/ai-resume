@@ -611,6 +611,332 @@
         ]
       }
     },
+    "/api/company": {
+      "get": {
+        "operationId": "CompanyController_getCompany",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Thông tin doanh nghiệp",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GetCompanyResDto_Output"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Chưa cấu hình thông tin doanh nghiệp",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Lấy thông tin doanh nghiệp tuyển dụng (Công khai)",
+        "tags": [
+          "Company"
+        ]
+      },
+      "patch": {
+        "description": "Không cập nhật logo ở đây; dùng POST /company/logo.",
+        "operationId": "CompanyController_updateCompany",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanyBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cập nhật thông tin doanh nghiệp thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UpdateCompanyResDto_Output"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu cập nhật không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu access token hoặc token không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Chỉ HR hoặc Admin mới được cập nhật",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Chưa cấu hình thông tin doanh nghiệp",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Cập nhật thông tin doanh nghiệp (HR hoặc Admin, cập nhật từng phần)",
+        "tags": [
+          "Company"
+        ]
+      }
+    },
+    "/api/company/logo": {
+      "get": {
+        "description": "Redirect 302 sang presigned URL của S3 (hiệu lực 1 giờ). Dùng trực tiếp làm `src` của thẻ <img>; tham số `v` chỉ để phá cache trình duyệt khi logo thay đổi.",
+        "operationId": "CompanyController_getLogo",
+        "parameters": [
+          {
+            "name": "v",
+            "required": false,
+            "in": "query",
+            "description": "Phiên bản logo (cache busting)",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Chuyển hướng tới ảnh logo trên S3"
+          },
+          "404": {
+            "description": "Doanh nghiệp chưa có logo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Xem logo doanh nghiệp (Công khai)",
+        "tags": [
+          "Company"
+        ]
+      },
+      "post": {
+        "description": "Nhận ảnh JPG, PNG hoặc WebP (tối đa 2MB, kiểm tra theo magic bytes), lưu vào S3 private bucket, xoá logo cũ. Trả về thông tin doanh nghiệp với `logoUrl` mới.",
+        "operationId": "CompanyController_uploadLogo",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "description": "Ảnh logo JPG, PNG hoặc WebP (tối đa 2MB)",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Ảnh logo JPG, PNG hoặc WebP (tối đa 2MB)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cập nhật logo thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UpdateCompanyResDto_Output"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Thiếu file hoặc định dạng ảnh không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu access token hoặc token không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Chỉ HR hoặc Admin mới được cập nhật",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Chưa cấu hình thông tin doanh nghiệp",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Logo vượt quá giới hạn 2MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Tải lên / thay logo doanh nghiệp (HR hoặc Admin)",
+        "tags": [
+          "Company"
+        ]
+      },
+      "delete": {
+        "operationId": "CompanyController_deleteLogo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Đã xoá logo (logoUrl = null)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UpdateCompanyResDto_Output"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu access token hoặc token không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Chỉ HR hoặc Admin mới được cập nhật",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Chưa cấu hình thông tin doanh nghiệp",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Xoá logo doanh nghiệp (HR hoặc Admin, idempotent)",
+        "tags": [
+          "Company"
+        ]
+      }
+    },
     "/api/jobs": {
       "get": {
         "operationId": "JobsController_findAll",
@@ -2367,6 +2693,368 @@
         ]
       }
     },
+    "/api/interviews/{interviewId}/turns/{turnId}/audio": {
+      "post": {
+        "description": "Multipart form-data, field `audio`: 1 file webm / mp4 / ogg / wav, tối đa 5MB (~2 phút).\n\nChỉ nhận khi phiên đang diễn ra (đã bắt đầu, chưa nộp, chưa quá 24 giờ) và `turnId` là câu đang hỏi.\n\nFile được lưu lên S3 và gắn vào câu; upload lại trước khi gửi sẽ ghi đè. **Không nhận dạng giọng nói ở bước này** — chữ được nhận dạng một lần khi phiên kết thúc.\n\nSau khi nhận `{ audioKey }`, FE gửi `interview:answer { turnId, source: \"VOICE\" }` qua Socket.IO để sang câu tiếp.",
+        "operationId": "InterviewAudioController_uploadTurnAudio",
+        "parameters": [
+          {
+            "name": "interviewId",
+            "required": true,
+            "in": "path",
+            "description": "Mã định danh phiên phỏng vấn (UUID)",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "turnId",
+            "required": true,
+            "in": "path",
+            "description": "Mã định danh câu hỏi đang hỏi (UUID)",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "File ghi âm câu trả lời",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "audio"
+                ],
+                "properties": {
+                  "audio": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "File ghi âm webm / mp4 / ogg / wav, tối đa 5MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Đã lưu file ghi âm cho câu hỏi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UploadTurnAudioResDto_Output"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Thiếu file ghi âm, hoặc interviewId / turnId không đúng định dạng UUID",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "AUDIO_REQUIRED": {
+                    "summary": "Vui lòng ghi âm câu trả lời trước khi gửi",
+                    "value": {
+                      "statusCode": 400,
+                      "message": "Vui lòng ghi âm câu trả lời trước khi gửi",
+                      "code": "AUDIO_REQUIRED",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu access token hoặc token không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải tài khoản ứng viên, hoặc không phải chủ phiên phỏng vấn",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "Bạn không có quyền truy cập phiên phỏng vấn này",
+                    "value": {
+                      "statusCode": 403,
+                      "message": "Bạn không có quyền truy cập phiên phỏng vấn này",
+                      "code": "FORBIDDEN",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy phiên phỏng vấn, hoặc câu hỏi không thuộc phiên",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INTERVIEW_NOT_FOUND": {
+                    "summary": "Không tìm thấy phiên phỏng vấn",
+                    "value": {
+                      "statusCode": 404,
+                      "message": "Không tìm thấy phiên phỏng vấn",
+                      "code": "INTERVIEW_NOT_FOUND",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  },
+                  "TURN_NOT_FOUND": {
+                    "summary": "Câu hỏi không thuộc phiên phỏng vấn này",
+                    "value": {
+                      "statusCode": 404,
+                      "message": "Câu hỏi không thuộc phiên phỏng vấn này",
+                      "code": "TURN_NOT_FOUND",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên chưa bắt đầu / đã nộp, đã quá hạn 24 giờ, hoặc turnId không phải câu đang hỏi (đã trả lời / chưa tới)",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INVALID_STATE": {
+                    "summary": "Phiên phỏng vấn chưa bắt đầu hoặc đã kết thúc",
+                    "value": {
+                      "statusCode": 409,
+                      "message": "Phiên phỏng vấn chưa bắt đầu hoặc đã kết thúc",
+                      "code": "INVALID_STATE",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  },
+                  "INTERVIEW_EXPIRED": {
+                    "summary": "Phiên phỏng vấn đã quá hạn hoàn thành (24 giờ kể từ khi bắt đầu)",
+                    "value": {
+                      "statusCode": 409,
+                      "message": "Phiên phỏng vấn đã quá hạn hoàn thành (24 giờ kể từ khi bắt đầu)",
+                      "code": "INTERVIEW_EXPIRED",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  },
+                  "TURN_NOT_CURRENT": {
+                    "summary": "Chỉ được gửi ghi âm cho câu hỏi hiện tại",
+                    "value": {
+                      "statusCode": 409,
+                      "message": "Chỉ được gửi ghi âm cho câu hỏi hiện tại",
+                      "code": "TURN_NOT_CURRENT",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Định dạng không hỗ trợ, hoặc file lớn hơn 5MB",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "AUDIO_UNSUPPORTED": {
+                    "summary": "Định dạng ghi âm không được hỗ trợ (chỉ nhận webm, mp4, ogg, wav)",
+                    "value": {
+                      "statusCode": 422,
+                      "message": "Định dạng ghi âm không được hỗ trợ (chỉ nhận webm, mp4, ogg, wav)",
+                      "code": "AUDIO_UNSUPPORTED",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  },
+                  "AUDIO_TOO_LARGE": {
+                    "summary": "File ghi âm có dung lượng tối đa 5MB (khoảng 2 phút)",
+                    "value": {
+                      "statusCode": 422,
+                      "message": "File ghi âm có dung lượng tối đa 5MB (khoảng 2 phút)",
+                      "code": "AUDIO_TOO_LARGE",
+                      "timestamp": "2026-11-28T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Ứng viên upload file ghi âm câu trả lời của câu đang hỏi (W3-BE-02)",
+        "tags": [
+          "Interviews"
+        ]
+      }
+    },
+    "/api/me/interviews/{interviewId}/transcript": {
+      "get": {
+        "description": "Chỉ ứng viên sở hữu phiên, chỉ khi phiên đã nộp (trả lời xong hoặc tự đóng do quá 24 giờ). Xem được cả khi đã có kết quả.\n\n`status = PROCESSING`: còn câu giọng nói đang chuyển thành chữ → FE hiện \"Đang chuyển câu trả lời thành chữ…\" và gọi lại khoảng 5 giây/lần. `status = READY`: đã xong.\n\nTừng câu: `transcriptStatus` DONE → hiện `answerText`; NO_SPEECH → \"Không nghe thấy lời nói\" (gồm cả câu bỏ trống); FAILED → \"Chưa nhận dạng được câu trả lời\".\n\nKhông trả điểm, nhận xét, đề xuất AI. Không có API sửa transcript.",
+        "operationId": "InterviewTranscriptController_getCandidateTranscript",
+        "parameters": [
+          {
+            "name": "interviewId",
+            "required": true,
+            "in": "path",
+            "description": "Mã định danh phiên phỏng vấn (UUID)",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Danh sách câu hỏi và câu trả lời của phiên",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CandidateTranscriptResDto_Output"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "interviewId không đúng định dạng UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu access token hoặc token không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải tài khoản ứng viên, hoặc không phải chủ phiên phỏng vấn",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "FORBIDDEN": {
+                    "summary": "Bạn không có quyền truy cập phiên phỏng vấn này",
+                    "value": {
+                      "statusCode": 403,
+                      "message": "Bạn không có quyền truy cập phiên phỏng vấn này",
+                      "code": "FORBIDDEN",
+                      "timestamp": "2026-11-29T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy phiên phỏng vấn",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INTERVIEW_NOT_FOUND": {
+                    "summary": "Không tìm thấy phiên phỏng vấn",
+                    "value": {
+                      "statusCode": 404,
+                      "message": "Không tìm thấy phiên phỏng vấn",
+                      "code": "INTERVIEW_NOT_FOUND",
+                      "timestamp": "2026-11-29T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên chưa bắt đầu hoặc đang phỏng vấn (chưa nộp)",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INVALID_STATE": {
+                    "summary": "Phiên phỏng vấn chưa nộp nên chưa xem lại được câu trả lời",
+                    "value": {
+                      "statusCode": 409,
+                      "message": "Phiên phỏng vấn chưa nộp nên chưa xem lại được câu trả lời",
+                      "code": "INVALID_STATE",
+                      "timestamp": "2026-11-29T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Ứng viên xem lại câu hỏi và câu trả lời của mình sau khi nộp (chỉ đọc, W3-BE-02)",
+        "tags": [
+          "Interviews"
+        ]
+      }
+    },
     "/api/applications/{id}/interview": {
       "get": {
         "description": "Trả danh sách lượt hỏi đáp (kèm nguồn VOICE/TEXT, transcriptStatus, askedAt, answeredAt, durationSec, isEmpty, link presigned audioUrl để nghe lại).\n\nTrả điểm 4 tiêu chí, totalScore, passThreshold, rubricWeights, nhận xét tổng quan, trích dẫn bằng chứng từng tiêu chí, aiRecommendation (PASS/REJECT), quyết định của HR, evaluationError và phase/hạn của phiên.",
@@ -2874,113 +3562,6 @@
         "summary": "Ứng viên xem phản hồi sau quyết định của HR (vòng CV bị loại hoặc vòng phỏng vấn)",
         "tags": [
           "Interviews"
-        ]
-      }
-    },
-    "/api/screening/trigger/{applicationId}": {
-      "post": {
-        "operationId": "ScreeningDraftController_triggerScreening",
-        "parameters": [
-          {
-            "name": "applicationId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "[Phác thảo Tuần 2] Kích hoạt phân tích và chấm điểm CV ứng viên bằng AI",
-        "tags": [
-          "Draft - Screening (Week 2)"
-        ]
-      }
-    },
-    "/api/screening/result/{applicationId}": {
-      "get": {
-        "operationId": "ScreeningDraftController_getScreeningResult",
-        "parameters": [
-          {
-            "name": "applicationId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "[Phác thảo Tuần 2] Lấy kết quả chấm điểm sàng lọc, điểm mạnh và lỗ hổng kỹ năng",
-        "tags": [
-          "Draft - Screening (Week 2)"
-        ]
-      }
-    },
-    "/api/dashboard/overview": {
-      "get": {
-        "operationId": "DashboardDraftController_getOverview",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "[Phác thảo] Lấy thống kê số lượng hồ sơ, tỉ lệ đạt sơ tuyển cho HR",
-        "tags": [
-          "Draft - Dashboard (Week 2 & 3)"
-        ]
-      }
-    },
-    "/api/dashboard/candidates-ranking/{jobId}": {
-      "get": {
-        "operationId": "DashboardDraftController_getCandidatesRanking",
-        "parameters": [
-          {
-            "name": "jobId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "[Phác thảo] Bảng xếp hạng ứng viên theo độ phù hợp ngữ nghĩa vector và điểm AI",
-        "tags": [
-          "Draft - Dashboard (Week 2 & 3)"
         ]
       }
     }
@@ -3571,6 +4152,365 @@
         },
         "required": [
           "message"
+        ],
+        "additionalProperties": false
+      },
+      "GetCompanyResDto_Output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Mã định danh doanh nghiệp (UUID)"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Tên đầy đủ của doanh nghiệp"
+          },
+          "shortName": {
+            "description": "Tên viết tắt / thương hiệu",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tagline": {
+            "description": "Khẩu hiệu ngắn",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "logoUrl": {
+            "description": "Đường dẫn ảnh logo (/api/company/logo?v=...), null nếu chưa có. Logo được thay qua POST /company/logo",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "industry": {
+            "description": "Lĩnh vực hoạt động",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "companySize": {
+            "description": "Quy mô nhân sự (vd: \"200-500 nhân viên\")",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "foundedYear": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Năm thành lập",
+            "nullable": true
+          },
+          "address": {
+            "description": "Địa chỉ trụ sở",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "website": {
+            "description": "Website doanh nghiệp",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "contactEmail": {
+            "description": "Email liên hệ tuyển dụng",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "phone": {
+            "description": "Số điện thoại liên hệ",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "description": "Giới thiệu doanh nghiệp",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "culture": {
+            "description": "Văn hoá và giá trị cốt lõi",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "benefits": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Danh sách phúc lợi"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Thời điểm tạo (ISO 8601)"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Thời điểm cập nhật gần nhất (ISO 8601)"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shortName",
+          "tagline",
+          "logoUrl",
+          "industry",
+          "companySize",
+          "foundedYear",
+          "address",
+          "website",
+          "contactEmail",
+          "phone",
+          "description",
+          "culture",
+          "benefits",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateCompanyBodyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Tên đầy đủ của doanh nghiệp"
+          },
+          "shortName": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Tên viết tắt / thương hiệu",
+            "nullable": true
+          },
+          "tagline": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Khẩu hiệu ngắn",
+            "nullable": true
+          },
+          "industry": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Lĩnh vực hoạt động",
+            "nullable": true
+          },
+          "companySize": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "Quy mô nhân sự",
+            "nullable": true
+          },
+          "foundedYear": {
+            "type": "integer",
+            "minimum": 1800,
+            "maximum": 2026,
+            "description": "Năm thành lập",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Địa chỉ trụ sở",
+            "nullable": true
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Website doanh nghiệp",
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Email liên hệ tuyển dụng",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 30,
+            "description": "Số điện thoại liên hệ",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Giới thiệu doanh nghiệp",
+            "nullable": true
+          },
+          "culture": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Văn hoá và giá trị cốt lõi",
+            "nullable": true
+          },
+          "benefits": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Danh sách phúc lợi"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateCompanyResDto_Output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Mã định danh doanh nghiệp (UUID)"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Tên đầy đủ của doanh nghiệp"
+          },
+          "shortName": {
+            "description": "Tên viết tắt / thương hiệu",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tagline": {
+            "description": "Khẩu hiệu ngắn",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "logoUrl": {
+            "description": "Đường dẫn ảnh logo (/api/company/logo?v=...), null nếu chưa có. Logo được thay qua POST /company/logo",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "industry": {
+            "description": "Lĩnh vực hoạt động",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "companySize": {
+            "description": "Quy mô nhân sự (vd: \"200-500 nhân viên\")",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "foundedYear": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Năm thành lập",
+            "nullable": true
+          },
+          "address": {
+            "description": "Địa chỉ trụ sở",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "website": {
+            "description": "Website doanh nghiệp",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "contactEmail": {
+            "description": "Email liên hệ tuyển dụng",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "phone": {
+            "description": "Số điện thoại liên hệ",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "description": "Giới thiệu doanh nghiệp",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "culture": {
+            "description": "Văn hoá và giá trị cốt lõi",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "benefits": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Danh sách phúc lợi"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Thời điểm tạo (ISO 8601)"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Thời điểm cập nhật gần nhất (ISO 8601)"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shortName",
+          "tagline",
+          "logoUrl",
+          "industry",
+          "companySize",
+          "foundedYear",
+          "address",
+          "website",
+          "contactEmail",
+          "phone",
+          "description",
+          "culture",
+          "benefits",
+          "createdAt",
+          "updatedAt"
         ],
         "additionalProperties": false
       },
@@ -6241,6 +7181,90 @@
         "required": [
           "url",
           "expiresInSec"
+        ],
+        "additionalProperties": false
+      },
+      "UploadTurnAudioResDto_Output": {
+        "type": "object",
+        "properties": {
+          "audioKey": {
+            "type": "string",
+            "description": "Key S3 của file ghi âm đã lưu (interviews/{interviewId}/{turnId}.{đuôi})"
+          }
+        },
+        "required": [
+          "audioKey"
+        ],
+        "additionalProperties": false
+      },
+      "CandidateTranscriptResDto_Output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROCESSING",
+              "READY"
+            ],
+            "description": "PROCESSING: còn câu giọng nói đang chuyển thành chữ (FE gọi lại ~5 giây/lần) · READY: đã xong (kể cả câu FAILED)"
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Số thứ tự câu hỏi (bắt đầu từ 1)"
+                },
+                "question": {
+                  "type": "string",
+                  "description": "Nội dung câu hỏi"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "VOICE",
+                    "TEXT"
+                  ],
+                  "description": "Cách trả lời: VOICE (giọng nói) hoặc TEXT (gõ chữ)"
+                },
+                "answerText": {
+                  "description": "Câu trả lời: chữ ứng viên gõ (TEXT) hoặc chữ máy nhận dạng (VOICE). null khi chưa có / bỏ trống / không nhận dạng được",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "transcriptStatus": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "DONE",
+                    "NO_SPEECH",
+                    "FAILED",
+                    null
+                  ],
+                  "description": "PENDING: đang chuyển thành chữ · DONE: xong · NO_SPEECH: không nghe thấy lời nói / bỏ trống · FAILED: chưa nhận dạng được",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "order",
+                "question",
+                "source",
+                "answerText",
+                "transcriptStatus"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "status",
+          "turns"
         ],
         "additionalProperties": false
       },

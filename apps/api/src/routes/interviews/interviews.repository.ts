@@ -194,6 +194,24 @@ export class InterviewsRepository {
     return updated.count > 0;
   }
 
+  /**
+   * Ghi key file ghi âm vào câu (W3-BE-02). Chỉ ghi khi câu chưa trả lời và phiên chưa nộp,
+   * để không đè audio của câu đã gửi khi gateway nhận câu trả lời cùng lúc.
+   * @returns false nếu câu đã được trả lời / phiên đã kết thúc trong lúc upload.
+   */
+  async saveTurnAudio(interviewId: string, turnId: string, audioS3Key: string): Promise<boolean> {
+    const updated = await this.prisma.interviewTurn.updateMany({
+      where: {
+        id: turnId,
+        interviewId,
+        answeredAt: null,
+        interview: { is: { completedAt: null } },
+      },
+      data: { audioS3Key },
+    });
+    return updated.count > 0;
+  }
+
   startSessionWithTurns({
     interviewId,
     applicationId,

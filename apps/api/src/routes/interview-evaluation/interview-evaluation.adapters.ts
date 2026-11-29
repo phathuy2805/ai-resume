@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { AnswerSource, TurnTranscriptStatus } from '../../generated/prisma/client.js';
 import { AI_CLIENT } from '../../shared/ai/ai.constant.js';
 import type { RubricWeightsModel } from '../../shared/models/job.model.js';
-import { PrismaService } from '../../shared/services/prisma.service.js';
 import {
   CandidateFeedbackSchema,
   EvidenceQuotesSchema,
@@ -87,85 +86,6 @@ Quy tắc:
 - evidenceQuotes: trích dẫn ngắn từ chính lời trả lời của ứng viên cho từng tiêu chí kèm nhận xét ngắn bằng tiếng Việt.
 - feedbackSummary: 2–3 câu nhận xét tổng quan nội bộ cho HR (trung lập, gọi ứng viên là "ứng viên").
 - candidateFeedback: góp ý mang tính xây dựng gửi ứng viên (strengths, improvements, suggestions), KHÔNG nhắc đến điểm số, ngưỡng điểm hay đề xuất PASS/REJECT.`;
-
-@Injectable()
-export class DefaultInterviewTranscriberService implements InterviewTranscriber {
-  constructor(private readonly prisma: PrismaService) {}
-
-  async transcribeSession(
-    interviewId: string,
-    options: TranscribeSessionOptions = {},
-  ): Promise<TranscribeSessionResult> {
-    const turns = await this.prisma.interviewTurn.findMany({
-      where: { interviewId },
-      orderBy: { orderIndex: 'asc' },
-      select: {
-        id: true,
-        source: true,
-        audioS3Key: true,
-        answerText: true,
-        transcriptStatus: true,
-      },
-    });
-
-    let processedCount = 0;
-
-    for (const turn of turns) {
-      if (turn.source === AnswerSource.TEXT) {
-        if (turn.transcriptStatus === null) {
-          await this.prisma.interviewTurn.update({
-            where: { id: turn.id },
-            data: { transcriptStatus: TurnTranscriptStatus.DONE },
-          });
-        }
-        continue;
-      }
-
-      if (options.retryFailedOnly && turn.transcriptStatus !== TurnTranscriptStatus.FAILED) {
-        continue;
-      }
-
-      if (!options.retryFailedOnly && turn.transcriptStatus === TurnTranscriptStatus.DONE) {
-        continue;
-      }
-
-      if (turn.answerText && turn.answerText.trim().length > 0) {
-        await this.prisma.interviewTurn.update({
-          where: { id: turn.id },
-          data: { transcriptStatus: TurnTranscriptStatus.DONE },
-        });
-        processedCount += 1;
-        continue;
-      }
-
-      if (!turn.audioS3Key) {
-        await this.prisma.interviewTurn.update({
-          where: { id: turn.id },
-          data: {
-            transcriptStatus: TurnTranscriptStatus.NO_SPEECH,
-            answerText: null,
-          },
-        });
-        processedCount += 1;
-        continue;
-      }
-
-      await this.prisma.interviewTurn.update({
-        where: { id: turn.id },
-        data: {
-          transcriptStatus: TurnTranscriptStatus.NO_SPEECH,
-          answerText: null,
-        },
-      });
-      processedCount += 1;
-    }
-
-    return {
-      processedCount,
-      failedTurnIds: [],
-    };
-  }
-}
 
 @Injectable()
 export class DefaultInterviewEvaluatorService implements InterviewEvaluator {

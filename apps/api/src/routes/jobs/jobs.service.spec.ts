@@ -1,7 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobAnalysisService } from '../../shared/ai/job-analysis.service.js';
-import { JobStatus } from '../../shared/constants/job.constant.js';
+import { JobLevel, JobStatus } from '../../shared/constants/job.constant.js';
 import { JobAnalysisTrigger } from './job-analysis.trigger.js';
 import type { PrismaJobWithCount } from './jobs.mapper.js';
 import type { JobsRepository } from './jobs.repository.js';
@@ -74,7 +74,7 @@ describe('JobsService', () => {
         requiredSkills: ['NestJS'],
         preferredSkills: [],
         minYearsExperience: 2,
-        level: 'MIDDLE',
+        level: JobLevel.MIDDLE,
         cvPassThreshold: 85,
         interviewQuestionCount: 4,
         rubricWeights: { technical: 50, communication: 20, relevance: 20, evidence: 10 },
