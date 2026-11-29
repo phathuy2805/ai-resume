@@ -24,10 +24,7 @@ import {
   INTERVIEW_TRANSCRIBER,
 } from './interview-evaluation.constant.js';
 import { InterviewEvaluationRepository } from './interview-evaluation.repository.js';
-import {
-  buildInterviewTranscriptText,
-  computeWeightedInterviewScore,
-} from './interview-transcript.util.js';
+import { buildInterviewTranscriptText } from './interview-transcript.util.js';
 
 export interface InterviewCompletedEventPayload {
   interviewId: string;
@@ -215,7 +212,7 @@ export class InterviewProcessingService implements OnApplicationBootstrap {
       { lane: 'background' },
     );
 
-    const totalScore = computeWeightedInterviewScore(evaluated, rubricWeights);
+    const { totalScore } = evaluated;
     const aiRecommendation =
       totalScore >= envConfig.INTERVIEW_PASS_THRESHOLD
         ? AiRecommendation.PASS

@@ -106,6 +106,36 @@ export type {
   QuestionPlanCompany,
 } from './interview-questions.js';
 
+// Đánh giá phỏng vấn: chấm 4 tiêu chí + phản hồi cho ứng viên (W3-AI-02)
+export {
+  evaluateInterview,
+  scoreInterview,
+  InterviewEvaluationStepError,
+  DEFAULT_INTERVIEW_WEIGHTS,
+  INTERVIEW_CRITERIA,
+} from './interview-evaluation.js';
+export type {
+  InterviewEvaluation,
+  InterviewEvaluationStep,
+  InterviewEvaluationTimings,
+  InterviewScore,
+  CriterionScore,
+  InterviewCriterion,
+  InterviewTurnInput,
+  InterviewRubricWeights,
+  ScoreInterviewInput,
+  ScoreInterviewOptions,
+  EvaluateInterviewInput,
+  EvaluateInterviewOptions,
+} from './interview-evaluation.js';
+export { generateFeedback } from './feedback.js';
+export type {
+  CandidateFeedback,
+  FeedbackScreening,
+  GenerateFeedbackInput,
+  GenerateFeedbackOptions,
+} from './feedback.js';
+
 // Chuyển giọng nói thành chữ (W3-BE-02 Phần 1)
 export {
   transcribe,

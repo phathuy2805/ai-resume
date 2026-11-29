@@ -1,5 +1,4 @@
 import { AnswerSource, TurnTranscriptStatus } from '../../generated/prisma/client.js';
-import type { RubricWeightsModel } from '../../shared/models/job.model.js';
 
 export interface TranscriptTurnInput {
   orderIndex: number;
@@ -50,22 +49,4 @@ export function buildInterviewTranscriptText(params: {
   });
 
   return [...header, ...blocks].join('\n').trimEnd() + '\n';
-}
-
-export function computeWeightedInterviewScore(
-  scores: {
-    technicalScore: number;
-    communicationScore: number;
-    relevanceScore: number;
-    evidenceScore: number;
-  },
-  weights: RubricWeightsModel,
-): number {
-  const weighted =
-    (scores.technicalScore * weights.technical +
-      scores.communicationScore * weights.communication +
-      scores.relevanceScore * weights.relevance +
-      scores.evidenceScore * weights.evidence) /
-    100;
-  return Math.round(Math.min(100, Math.max(0, weighted)) * 10) / 10;
 }

@@ -1,15 +1,19 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { AiClient } from '@hireflow/ai';
-import { z } from 'zod';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  evaluateInterview,
+  INTERVIEW_CRITERIA,
+  ParsedJdSchema,
+  type AiClient,
+  type Explanation,
+  type FeedbackScreening,
+  type InterviewTurnInput,
+  type ParsedJd,
+  type ScoreBreakdown,
+} from '@hireflow/ai';
 import { AnswerSource, TurnTranscriptStatus } from '../../generated/prisma/client.js';
 import { AI_CLIENT } from '../../shared/ai/ai.constant.js';
 import type { RubricWeightsModel } from '../../shared/models/job.model.js';
-import {
-  CandidateFeedbackSchema,
-  EvidenceQuotesSchema,
-  type CandidateFeedbackType,
-  type EvidenceQuotesType,
-} from './interview-evaluation.schema.js';
+import type { CandidateFeedbackType, EvidenceQuotesType } from './interview-evaluation.schema.js';
 import { isTurnAnswerEmpty } from './interview-transcript.util.js';
 
 export interface TranscribeSessionOptions {
@@ -52,10 +56,13 @@ export interface EvaluateInterviewInput {
 }
 
 export interface EvaluateInterviewOutput {
+  /** Điểm từng tiêu chí 0–100 (điểm 0–10 của AI × 10). */
   technicalScore: number;
   communicationScore: number;
   relevanceScore: number;
   evidenceScore: number;
+  /** Điểm tổng 0–100, @hireflow/ai tính theo trọng số rubric của job. */
+  totalScore: number;
   feedbackSummary: string;
   evidenceQuotes: EvidenceQuotesType;
   candidateFeedback: CandidateFeedbackType;
@@ -65,76 +72,81 @@ export interface InterviewEvaluator {
   evaluateInterview(input: EvaluateInterviewInput): Promise<EvaluateInterviewOutput>;
 }
 
-const AiEvaluationResponseSchema = z.object({
-  technicalScore: z.number().min(0).max(100),
-  communicationScore: z.number().min(0).max(100),
-  relevanceScore: z.number().min(0).max(100),
-  evidenceScore: z.number().min(0).max(100),
-  feedbackSummary: z.string().min(1),
-  evidenceQuotes: EvidenceQuotesSchema,
-  candidateFeedback: CandidateFeedbackSchema,
-});
+/** parsedJd của job lưu dạng Json; sai hoặc chưa có thì dựng bản tối thiểu từ requiredSkills + tên vị trí. */
+export function resolveParsedJd(
+  input: Pick<EvaluateInterviewInput, 'parsedJd' | 'requiredSkills' | 'jobTitle'>,
+): ParsedJd {
+  const parsed = ParsedJdSchema.safeParse(input.parsedJd);
+  if (parsed.success) return parsed.data;
+  return {
+    schemaVersion: ParsedJdSchema.shape.schemaVersion.value,
+    requiredSkills: input.requiredSkills,
+    preferredSkills: [],
+    minYearsExperience: null,
+    level: null,
+    educationRequirement: null,
+    responsibilities: [],
+    domain: input.jobTitle,
+  };
+}
 
-const EVALUATION_SYSTEM_INSTRUCTION = `Bạn là chuyên gia đánh giá phỏng vấn kỹ thuật khách quan bằng tiếng Việt.
-Chấm điểm buổi phỏng vấn theo đúng 4 tiêu chí (thang 0–100):
-- technicalScore: độ chính xác và chiều sâu chuyên môn kỹ thuật theo JD.
-- communicationScore: độ rõ ràng, mạch lạc trong cách diễn đạt (không phạt lỗi chính tả/dấu câu do nhận dạng giọng nói ở câu VOICE).
-- relevanceScore: mức độ trả lời đúng trọng tâm câu hỏi và yêu cầu vị trí.
-- evidenceScore: có dẫn chứng thực tế từ dự án, số liệu, tình huống thật hay chỉ nói lý thuyết chung chung.
-Quy tắc:
-- Câu bị bỏ trống (isEmpty = true) coi như không có câu trả lời và ảnh hưởng tiêu cực đến điểm tương ứng.
-- evidenceQuotes: trích dẫn ngắn từ chính lời trả lời của ứng viên cho từng tiêu chí kèm nhận xét ngắn bằng tiếng Việt.
-- feedbackSummary: 2–3 câu nhận xét tổng quan nội bộ cho HR (trung lập, gọi ứng viên là "ứng viên").
-- candidateFeedback: góp ý mang tính xây dựng gửi ứng viên (strengths, improvements, suggestions), KHÔNG nhắc đến điểm số, ngưỡng điểm hay đề xuất PASS/REJECT.`;
+export function toAiTurns(turns: readonly EvaluateInterviewTurnInput[]): InterviewTurnInput[] {
+  return turns.map((turn) => ({
+    order: turn.orderIndex,
+    question: turn.question,
+    type: turn.questionType,
+    targetSkill: turn.targetSkill,
+    answer: turn.isEmpty ? null : turn.answerText,
+    source: turn.source,
+  }));
+}
 
+/** Chấm phỏng vấn bằng evaluateInterview của @hireflow/ai (W3-AI-02), đổi kết quả về cột của InterviewResult. */
 @Injectable()
 export class DefaultInterviewEvaluatorService implements InterviewEvaluator {
+  private readonly logger = new Logger('AI');
+
   constructor(
     @Inject(AI_CLIENT)
     private readonly aiClient: AiClient,
   ) {}
 
   async evaluateInterview(input: EvaluateInterviewInput): Promise<EvaluateInterviewOutput> {
-    const transcriptLines = input.turns
-      .map((turn) => {
-        const answer = turn.isEmpty ? '(Bỏ trống / không có lời thoại)' : turn.answerText!.trim();
-        return [
-          `Câu ${turn.orderIndex} [${turn.source}]${turn.targetSkill ? ` (Kỹ năng: ${turn.targetSkill})` : ''}: ${turn.question}`,
-          `Trả lời: ${answer}`,
-        ].join('\n');
-      })
-      .join('\n\n');
+    const screening: FeedbackScreening | null = input.screeningResult
+      ? {
+          breakdown: input.screeningResult.breakdown as ScoreBreakdown,
+          explanation: input.screeningResult.explanation as Explanation,
+        }
+      : null;
 
-    const prompt = [
-      `Vị trí tuyển dụng: ${input.jobTitle}`,
-      `Kỹ năng bắt buộc: ${input.requiredSkills.join(', ') || 'Không nêu rõ'}`,
-      `Trọng số rubric (%): technical=${input.rubricWeights.technical}, communication=${input.rubricWeights.communication}, relevance=${input.rubricWeights.relevance}, evidence=${input.rubricWeights.evidence}`,
-      input.parsedJd ? `Parsed JD: ${JSON.stringify(input.parsedJd)}` : '',
-      input.screeningResult
-        ? `Thông tin vòng CV (tham khảo bối cảnh kỹ năng): ${JSON.stringify(input.screeningResult.breakdown)}`
-        : '',
-      '',
-      'NỘI DUNG PHỎNG VẤN:',
-      transcriptLines,
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const { score, feedback } = await evaluateInterview(
+      this.aiClient,
+      {
+        turns: toAiTurns(input.turns),
+        parsedJd: resolveParsedJd(input),
+        weights: input.rubricWeights,
+        jobTitle: input.jobTitle,
+        screening,
+      },
+      { logger: this.logger },
+    );
 
-    const evaluated = await this.aiClient.generateStructured(prompt, AiEvaluationResponseSchema, {
-      temperature: 0,
-      systemInstruction: EVALUATION_SYSTEM_INSTRUCTION,
-    });
-
-    const clampScore = (n: number) => Math.round(Math.min(100, Math.max(0, n)) * 10) / 10;
+    const evidenceQuotes = Object.fromEntries(
+      INTERVIEW_CRITERIA.map((key) => [
+        key,
+        { comment: score.criteria[key].comment, quotes: score.criteria[key].quotes },
+      ]),
+    ) as EvidenceQuotesType;
 
     return {
-      technicalScore: clampScore(evaluated.technicalScore),
-      communicationScore: clampScore(evaluated.communicationScore),
-      relevanceScore: clampScore(evaluated.relevanceScore),
-      evidenceScore: clampScore(evaluated.evidenceScore),
-      feedbackSummary: evaluated.feedbackSummary,
-      evidenceQuotes: evaluated.evidenceQuotes,
-      candidateFeedback: evaluated.candidateFeedback,
+      technicalScore: score.criteria.technical.score * 10,
+      communicationScore: score.criteria.communication.score * 10,
+      relevanceScore: score.criteria.relevance.score * 10,
+      evidenceScore: score.criteria.evidence.score * 10,
+      totalScore: score.total,
+      feedbackSummary: score.summary,
+      evidenceQuotes,
+      candidateFeedback: feedback,
     };
   }
 }

@@ -1,0 +1,38 @@
+{
+  "jd": "be",
+  "description": "Trả lời tốt: đúng, sâu, có dự án và số liệu cụ thể. Câu 1 và 3 là transcript giọng nói (không dấu câu, viết thường).",
+  "turns": [
+    {
+      "order": 1,
+      "question": "Bạn hãy giải thích sự khác nhau giữa guard, interceptor và pipe trong NestJS?",
+      "type": "TECHNICAL",
+      "targetSkill": "NestJS",
+      "answer": "guard thì chạy trước để quyết định request có được vào handler hay không ví dụ kiểm tra jwt và role còn pipe dùng để validate và transform dữ liệu đầu vào như parse id hay validate dto bằng zod interceptor thì bọc quanh handler nên em dùng để log thời gian xử lý và chuẩn hóa response thứ tự chạy là guard rồi interceptor trước rồi pipe rồi handler",
+      "source": "VOICE"
+    },
+    {
+      "order": 2,
+      "question": "Khi một truy vấn PostgreSQL chạy chậm, bạn sẽ phân tích và tối ưu như thế nào?",
+      "type": "TECHNICAL",
+      "targetSkill": "PostgreSQL",
+      "answer": "Đầu tiên mình chạy EXPLAIN ANALYZE để xem query đang seq scan hay dùng index, chi phí nằm ở bước nào. Nếu lọc theo nhiều cột thì tạo composite index theo thứ tự cột có độ chọn lọc cao trước. Ở dự án ví điện tử, bảng giao dịch 40 triệu dòng, mình thêm index (user_id, created_at) và viết lại phân trang theo keyset thay cho OFFSET, thời gian truy vấn giảm từ 1,8 giây xuống khoảng 60ms. Ngoài ra kiểm tra N+1 ở tầng ORM và VACUUM ANALYZE định kỳ.",
+      "source": "TEXT"
+    },
+    {
+      "order": 3,
+      "question": "Hãy kể về một dự án bạn đã dùng hàng đợi hoặc cache để xử lý tác vụ nặng.",
+      "type": "EXPERIENCE",
+      "targetSkill": "Redis",
+      "answer": "ở công ty cũ em làm hệ thống xuất báo cáo excel cho khoảng hai nghìn doanh nghiệp trước đây api xuất trực tiếp nên hay bị timeout em chuyển sang bullmq với redis api chỉ tạo job rồi trả về job id worker xử lý nền có retry ba lần và backoff kết quả upload lên s3 rồi gửi link qua email sau khi đổi tỉ lệ timeout từ khoảng mười lăm phần trăm xuống gần như bằng không và server api không còn bị nghẽn cpu nữa",
+      "source": "VOICE"
+    },
+    {
+      "order": 4,
+      "question": "Nếu bản deploy mới bằng Docker làm API lỗi trên production, bạn sẽ xử lý ra sao?",
+      "type": "SITUATIONAL",
+      "targetSkill": "Docker",
+      "answer": "Việc đầu tiên là giảm ảnh hưởng: rollback về image tag trước đó vì bọn mình luôn tag image theo commit SHA, nên rollback mất chưa tới 2 phút. Sau đó xem log container và health check để tìm nguyên nhân, thường là thiếu biến môi trường hoặc migration chưa chạy. Mình sửa, test lại trên staging rồi mới deploy lại, và viết post-mortem ngắn kèm thêm bước kiểm tra env vào pipeline CI.",
+      "source": "TEXT"
+    }
+  ]
+}
