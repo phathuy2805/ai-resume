@@ -4,7 +4,7 @@ import HrSidebar from '@/components/layout/HrSidebar';
 
 export default function HrLayout() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen">
       <div className="fixed inset-y-0 left-0 z-50 hidden md:block">
         <HrSidebar />
       </div>

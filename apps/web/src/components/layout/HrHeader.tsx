@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { Menu } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import HrSidebar from '@/components/layout/HrSidebar';
 import { getActiveHrLink } from '@/components/layout/hrLinks';
+import HrSidebar from '@/components/layout/HrSidebar';
 import UserMenu from '@/components/layout/UserMenu';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useCompany } from '@/hooks/useCompany';
 import { companyDisplayName } from '@/lib/company';
+import { Menu } from 'lucide-react';
+import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
 export default function HrHeader() {
   const { pathname } = useLocation();
@@ -15,7 +15,7 @@ export default function HrHeader() {
   const { data: company } = useCompany();
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur md:px-6">
+    <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-border/80 bg-white/75 px-4 backdrop-blur-md md:px-6">
       <div className="flex items-center gap-2">
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger

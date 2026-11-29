@@ -1,23 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  Building2,
-  Check,
-  Contact,
-  FileText,
-  Loader2,
-  RotateCcw,
-  type LucideIcon,
-} from 'lucide-react';
-import { Controller, useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 import { Field } from '@/components/common/FormField';
-import PageHeader from '@/components/common/PageHeader';
 import QueryError from '@/components/common/QueryError';
 import TagInput from '@/components/common/TagInput';
 import CompanyLogoCard from '@/components/hr/CompanyLogoCard';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input, Textarea } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCompany, useUpdateCompany } from '@/hooks/useCompany';
@@ -29,6 +14,12 @@ import {
   type CompanyFormValues,
 } from '@/lib/schemas/company.schema';
 import type { Company } from '@/types/company';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowUpRight, Check, Loader2, RotateCcw } from 'lucide-react';
+import { useEffect, type ReactNode } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
 
 const FORM_FIELDS = [
   'name',
@@ -46,28 +37,27 @@ const FORM_FIELDS = [
   'benefits',
 ] as const;
 
-function Section({
-  icon: Icon,
+function SettingsSection({
   title,
   description,
   children,
 }: {
-  icon: LucideIcon;
   title: string;
   description: string;
   children: ReactNode;
 }) {
   return (
-    <Card className="flex flex-col gap-5 p-6">
-      <div className="flex flex-col gap-1 border-b border-border pb-3">
-        <div className="flex items-center gap-2">
-          <Icon className="h-5 w-5 text-muted-foreground" />
-          <h2 className="text-card-title text-foreground">{title}</h2>
-        </div>
-        <p className="text-xs text-muted-foreground">{description}</p>
+    <section className="grid gap-6 py-8 md:grid-cols-12">
+      <div className="md:col-span-4">
+        <h2 className="font-display text-[15px] font-semibold tracking-[-0.02em] text-[#111827]">
+          {title}
+        </h2>
+        <p className="mt-1.5 text-[13px] leading-relaxed text-[#6B7280]">{description}</p>
       </div>
-      {children}
-    </Card>
+      <div className="flex flex-col gap-5 rounded-xl border border-[#E5E7EB] bg-white p-6 md:col-span-8">
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -85,7 +75,6 @@ function CompanyForm({ company }: { company: Company }) {
     defaultValues: toCompanyFormValues(company),
   });
 
-  // Đồng bộ khi dữ liệu thay đổi từ nơi khác (vd. đổi logo làm updatedAt đổi) mà form chưa sửa gì.
   useEffect(() => {
     if (!isDirty) reset(toCompanyFormValues(company));
   }, [company, isDirty, reset]);
@@ -105,11 +94,10 @@ function CompanyForm({ company }: { company: Company }) {
   const pending = isSubmitting || update.isPending;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6 pb-24">
-      <Section
-        icon={Building2}
+    <form onSubmit={onSubmit} noValidate className="divide-y divide-[#E5E7EB] pb-24">
+      <SettingsSection
         title="Thông tin chung"
-        description="Tên, khẩu hiệu và các thông tin nổi bật hiển thị trên banner tuyển dụng."
+        description="Tên doanh nghiệp, lĩnh vực hoạt động và các chỉ số cơ bản hiển thị ở phần đầu trang công ty."
       >
         <Field id="name" label="Tên doanh nghiệp" required error={errors.name?.message}>
           <Input
@@ -123,7 +111,7 @@ function CompanyForm({ company }: { company: Company }) {
           <Field
             id="shortName"
             label="Tên viết tắt / thương hiệu"
-            hint="Ưu tiên hiển thị trên banner, vd: Lumora Tech"
+            hint="Hiển thị gọn ở thanh điều hướng, vd: Lumora Tech"
             error={errors.shortName?.message}
           >
             <Input id="shortName" aria-invalid={!!errors.shortName} {...register('shortName')} />
@@ -140,7 +128,7 @@ function CompanyForm({ company }: { company: Company }) {
         <Field id="tagline" label="Khẩu hiệu" error={errors.tagline?.message}>
           <Input
             id="tagline"
-            placeholder="Một câu ngắn giới thiệu công ty"
+            placeholder="Một câu ngắn mô tả công ty đang xây dựng gì"
             aria-invalid={!!errors.tagline}
             {...register('tagline')}
           />
@@ -150,6 +138,7 @@ function CompanyForm({ company }: { company: Company }) {
             <Input
               id="companySize"
               placeholder="vd: 200-500 nhân viên"
+              className="tabular-nums"
               aria-invalid={!!errors.companySize}
               {...register('companySize')}
             />
@@ -160,6 +149,7 @@ function CompanyForm({ company }: { company: Company }) {
               type="number"
               inputMode="numeric"
               placeholder="vd: 2016"
+              className="tabular-nums"
               aria-invalid={!!errors.foundedYear}
               {...register('foundedYear', {
                 setValueAs: (value) =>
@@ -168,12 +158,11 @@ function CompanyForm({ company }: { company: Company }) {
             />
           </Field>
         </div>
-      </Section>
+      </SettingsSection>
 
-      <Section
-        icon={Contact}
+      <SettingsSection
         title="Liên hệ"
-        description="Ứng viên dùng các thông tin này để tìm hiểu và liên hệ với bộ phận tuyển dụng."
+        description="Kênh chính thức để ứng viên tìm hiểu thêm hoặc trao đổi với bộ phận tuyển dụng."
       >
         <Field id="address" label="Địa chỉ trụ sở" error={errors.address?.message}>
           <Input id="address" aria-invalid={!!errors.address} {...register('address')} />
@@ -199,20 +188,25 @@ function CompanyForm({ company }: { company: Company }) {
           </Field>
         </div>
         <Field id="phone" label="Số điện thoại" error={errors.phone?.message}>
-          <Input id="phone" type="tel" aria-invalid={!!errors.phone} {...register('phone')} />
+          <Input
+            id="phone"
+            type="tel"
+            className="tabular-nums"
+            aria-invalid={!!errors.phone}
+            {...register('phone')}
+          />
         </Field>
-      </Section>
+      </SettingsSection>
 
-      <Section
-        icon={FileText}
-        title="Giới thiệu"
-        description="Nội dung hiển thị ở trang giới thiệu công ty và khối “Về công ty” trong tin tuyển dụng."
+      <SettingsSection
+        title="Giới thiệu & phúc lợi"
+        description="Nội dung hiển thị trên trang công ty công khai và mục Về công ty trong từng tin tuyển dụng."
       >
         <Field id="description" label="Giới thiệu công ty" error={errors.description?.message}>
           <Textarea
             id="description"
             rows={5}
-            placeholder="Công ty làm gì, sản phẩm chính, quy mô khách hàng..."
+            placeholder="Công ty làm sản phẩm gì, phục vụ nhóm khách hàng nào, đội ngũ hiện tại ra sao..."
             aria-invalid={!!errors.description}
             {...register('description')}
           />
@@ -221,7 +215,7 @@ function CompanyForm({ company }: { company: Company }) {
           <Textarea
             id="culture"
             rows={4}
-            placeholder="Môi trường làm việc, giá trị cốt lõi, cách đội ngũ phối hợp..."
+            placeholder="Cách đội ngũ làm việc, trao đổi và đánh giá hiệu quả công việc..."
             aria-invalid={!!errors.culture}
             {...register('culture')}
           />
@@ -229,7 +223,7 @@ function CompanyForm({ company }: { company: Company }) {
         <Field
           id="benefits"
           label="Phúc lợi"
-          hint="Nhấn Enter hoặc dấu phẩy để thêm. Tối đa 20 phúc lợi."
+          hint="Nhấn Enter hoặc dấu phẩy để thêm. Tối đa 20 mục."
           error={errors.benefits?.message ?? errors.benefits?.find?.((item) => item)?.message}
         >
           <Controller
@@ -247,14 +241,14 @@ function CompanyForm({ company }: { company: Company }) {
             )}
           />
         </Field>
-      </Section>
+      </SettingsSection>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 backdrop-blur md:left-60">
-        <div className="mx-auto flex h-16 w-full max-w-[760px] items-center justify-between gap-3 px-4 md:px-6">
-          <span className="text-xs text-muted-foreground">
-            {isDirty ? 'Bạn có thay đổi chưa lưu' : 'Mọi thay đổi đã được lưu'}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E5E7EB] bg-white md:left-60">
+        <div className="mx-auto flex h-16 w-full max-w-[960px] items-center justify-between gap-3 px-4 md:px-8">
+          <span className="text-xs text-[#6B7280]">
+            {isDirty ? 'Có thay đổi chưa lưu' : 'Đã đồng bộ'}
           </span>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <Button
               variant="outline"
               size="sm"
@@ -281,26 +275,42 @@ export default function HRCompanySettingsPage() {
   const company = companyQuery.data;
 
   return (
-    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
-      <PageHeader
-        title="Thông tin công ty"
-        description="Thông tin hiển thị cho ứng viên ở trang đăng nhập, danh sách việc làm và trang giới thiệu công ty."
-      />
+    <div className="mx-auto flex w-full max-w-[960px] flex-col">
+      <header className="flex flex-col gap-4 border-b border-[#E5E7EB] pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-display text-[24px] font-semibold tracking-[-0.02em] text-[#111827]">
+            Thông tin công ty
+          </h1>
+          <p className="mt-1 text-sm text-[#6B7280]">
+            Dùng chung cho trang đăng nhập, danh sách việc làm và trang giới thiệu công ty.
+          </p>
+        </div>
+        <Link
+          to="/company"
+          className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3.5 py-2 text-[13px] font-medium text-[#111827] transition-colors hover:border-[#111827]"
+        >
+          Xem trang công ty
+          <ArrowUpRight className="h-3.5 w-3.5 text-[#6B7280]" aria-hidden="true" />
+        </Link>
+      </header>
+
       {companyQuery.isPending ? (
-        <>
+        <div className="space-y-6 pt-8">
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-96 w-full" />
-        </>
+        </div>
       ) : !company ? (
-        <QueryError
-          message={getErrorMessage(companyQuery.error)}
-          retry={() => void companyQuery.refetch()}
-        />
+        <div className="pt-8">
+          <QueryError
+            message={getErrorMessage(companyQuery.error)}
+            retry={() => void companyQuery.refetch()}
+          />
+        </div>
       ) : (
-        <>
+        <div className="divide-y divide-[#E5E7EB]">
           <CompanyLogoCard company={company} />
           <CompanyForm company={company} />
-        </>
+        </div>
       )}
     </div>
   );

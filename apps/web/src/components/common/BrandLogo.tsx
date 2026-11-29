@@ -27,9 +27,11 @@ export default function BrandLogo() {
         key={company.logoUrl ?? 'initials'}
         name={name}
         logoUrl={company.logoUrl}
-        className="h-7 w-7 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-[11px] text-white"
+        className="h-7 w-7 rounded-lg bg-[#111827] font-display text-[11px] text-white"
       />
-      <span className="truncate text-card-title tracking-tight text-foreground">{name}</span>
+      <span className="truncate font-display text-card-title tracking-[-0.02em] text-[#111827]">
+        {name}
+      </span>
     </span>
   );
 }

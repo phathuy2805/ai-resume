@@ -8,7 +8,7 @@ export default function HrSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const activeTo = getActiveHrLink(pathname)?.to;
 
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-border bg-card">
+    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-border/80 bg-white/75 backdrop-blur-md">
       <Link
         to="/hr/jobs"
         onClick={onNavigate}
@@ -35,13 +35,15 @@ export default function HrSidebar({ onNavigate }: { onNavigate?: () => void }) {
                       onClick={onNavigate}
                       aria-current={isActive ? 'page' : undefined}
                       className={cn(
-                        'flex items-center gap-2 rounded-lg px-2 py-2 font-medium transition-colors',
+                        'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-medium transition-colors',
                         isActive
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-foreground',
+                          ? 'bg-[#F3F4F6] text-[#111827]'
+                          : 'text-[#6B7280] hover:bg-[#F3F4F6]/70 hover:text-[#111827]',
                       )}
                     >
-                      <Icon className="h-5 w-5" />
+                      <Icon
+                        className={cn('h-4 w-4', isActive ? 'text-primary' : 'text-[#6B7280]')}
+                      />
                       {label}
                     </Link>
                   );

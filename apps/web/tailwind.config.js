@@ -29,22 +29,25 @@ export default {
         card: { DEFAULT: 'hsl(var(--card))', foreground: 'hsl(var(--card-foreground))' },
         popover: { DEFAULT: 'hsl(var(--popover))', foreground: 'hsl(var(--popover-foreground))' },
       },
+      fontFamily: {
+        display: ['"Be Vietnam Pro"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+      },
       fontSize: {
         'page-title': [
           '24px',
-          { lineHeight: '32px', letterSpacing: '-0.015em', fontWeight: '600' },
+          { lineHeight: '32px', letterSpacing: '-0.02em', fontWeight: '600' },
         ],
         'section-title': [
           '18px',
-          { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' },
+          { lineHeight: '24px', letterSpacing: '-0.02em', fontWeight: '600' },
         ],
         'card-title': [
           '16px',
-          { lineHeight: '24px', letterSpacing: '-0.005em', fontWeight: '600' },
+          { lineHeight: '24px', letterSpacing: '-0.015em', fontWeight: '600' },
         ],
         'table-header': [
           '12px',
-          { lineHeight: '16px', letterSpacing: '0.025em', fontWeight: '600' },
+          { lineHeight: '16px', letterSpacing: '0.04em', fontWeight: '600' },
         ],
       },
       borderRadius: {
