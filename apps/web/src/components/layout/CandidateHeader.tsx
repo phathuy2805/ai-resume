@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Menu } from 'lucide-react';
+import { HelpCircle, Menu } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import BrandLogo from '@/components/common/BrandLogo';
 import UserMenu from '@/components/layout/UserMenu';
@@ -39,7 +40,13 @@ const HR_PORTAL_LINK: HeaderLink = {
   match: (pathname) => pathname.startsWith('/hr'),
 };
 
-export default function CandidateHeader() {
+const TOUR_TARGET_BY_PATH: Record<string, string> = {
+  '/': 'candidate-nav-company',
+  '/candidate/jobs': 'candidate-nav-jobs',
+  '/candidate/applications': 'candidate-nav-applications',
+};
+
+export default function CandidateHeader({ onStartTour }: { onStartTour?: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
   const { user } = useCurrentUser();
@@ -65,6 +72,7 @@ export default function CandidateHeader() {
                 <Link
                   key={to}
                   to={to}
+                  data-tour={TOUR_TARGET_BY_PATH[to]}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
                     'relative flex h-full items-center text-[14px] font-medium transition-colors',
@@ -81,7 +89,21 @@ export default function CandidateHeader() {
         </div>
 
         <div className="flex items-center gap-2">
-          <UserMenu />
+          {user?.role === 'CANDIDATE' && onStartTour && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onStartTour}
+              className="hidden gap-1.5 text-muted-foreground hover:text-foreground sm:inline-flex"
+            >
+              <HelpCircle className="h-4 w-4" />
+              Hướng dẫn
+            </Button>
+          )}
+          <div data-tour="candidate-user-menu">
+            <UserMenu />
+          </div>
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger
               className="rounded-lg p-2 text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] md:hidden"

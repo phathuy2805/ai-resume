@@ -74,3 +74,108 @@
     letter-spacing: -0.02em;
   }
 }
+
+.driver-popover {
+  max-width: 400px !important;
+  padding: 20px 22px !important;
+  border-radius: 20px !important;
+  background: rgba(255, 255, 255, 0.98) !important;
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(217, 155, 96, 0.38) !important;
+  box-shadow:
+    0 24px 48px -12px rgba(92, 52, 18, 0.22),
+    0 0 0 1px rgba(255, 255, 255, 0.6) inset !important;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif !important;
+}
+
+.driver-popover-title {
+  font-family: 'Be Vietnam Pro', Inter, ui-sans-serif, system-ui, sans-serif !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+  color: #111827 !important;
+  padding-right: 26px !important;
+}
+
+.driver-popover-description {
+  margin-top: 8px !important;
+  font-size: 13.5px !important;
+  line-height: 1.6 !important;
+  color: #4b5563 !important;
+}
+
+.driver-popover-close-btn {
+  top: 14px !important;
+  right: 14px !important;
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 9999px !important;
+  color: #6b7280 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: all 150ms ease !important;
+}
+
+.driver-popover-close-btn:hover {
+  background-color: #f3f4f6 !important;
+  color: #111827 !important;
+}
+
+.driver-popover-footer {
+  margin-top: 16px !important;
+  padding-top: 12px !important;
+  border-top: 1px solid #f1ece6 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+.driver-popover-progress-text {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #9a5b25 !important;
+  background-color: #fdf3e7 !important;
+  padding: 4px 10px !important;
+  border-radius: 9999px !important;
+}
+
+.driver-popover-navigation-btns {
+  display: flex !important;
+  gap: 8px !important;
+}
+
+.driver-popover-prev-btn {
+  padding: 7px 13px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  border-radius: 10px !important;
+  border: 1px solid #e5e7eb !important;
+  background-color: #ffffff !important;
+  color: #374151 !important;
+  text-shadow: none !important;
+  transition: all 150ms ease !important;
+}
+
+.driver-popover-prev-btn:hover {
+  background-color: #f9fafb !important;
+  border-color: #d1d5db !important;
+}
+
+.driver-popover-next-btn {
+  padding: 7px 15px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+  border: none !important;
+  background-color: #1e5b47 !important;
+  color: #ffffff !important;
+  text-shadow: none !important;
+  box-shadow: 0 2px 6px rgba(30, 91, 71, 0.25) !important;
+  transition: all 150ms ease !important;
+}
+
+.driver-popover-next-btn:hover {
+  background-color: #174939 !important;
+}

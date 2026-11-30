@@ -19,12 +19,17 @@ function getVoicesSafe(): SpeechSynthesisVoice[] {
   }
 }
 
+export interface SpeakOptions {
+  /** Vẫn phát qua `lang = 'vi-VN'` bằng giọng mặc định của trình duyệt khi chưa có giọng `vi-VN`. */
+  allowFallback?: boolean;
+}
+
 export interface UseSpeakResult {
   isSupported: boolean;
   hasVietnameseVoice: boolean;
   voice: SpeechSynthesisVoice | null;
   isSpeaking: boolean;
-  speak: (text: string) => boolean;
+  speak: (text: string, options?: SpeakOptions) => boolean;
   stop: () => void;
 }
 
@@ -80,12 +85,12 @@ export function useSpeak(): UseSpeakResult {
   }, [isSupported]);
 
   const speak = useCallback(
-    (text: string): boolean => {
+    (text: string, options?: SpeakOptions): boolean => {
       const normalized = text.trim();
       if (!isSupported || !normalized) return false;
 
       const selectedVoice = voice ?? pickVietnameseVoice(getVoicesSafe());
-      if (!selectedVoice) return false;
+      if (!selectedVoice && !options?.allowFallback) return false;
 
       const synth = window.speechSynthesis;
       const token = utteranceTokenRef.current + 1;
@@ -94,8 +99,10 @@ export function useSpeak(): UseSpeakResult {
       try {
         synth.cancel();
         const utterance = new SpeechSynthesisUtterance(normalized);
-        utterance.voice = selectedVoice;
-        utterance.lang = selectedVoice.lang || 'vi-VN';
+        if (selectedVoice) {
+          utterance.voice = selectedVoice;
+        }
+        utterance.lang = selectedVoice?.lang || 'vi-VN';
 
         utterance.onstart = () => {
           if (utteranceTokenRef.current === token) setIsSpeaking(true);

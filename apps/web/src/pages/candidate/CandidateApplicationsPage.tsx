@@ -1,4 +1,17 @@
-import { useState, type ReactNode } from 'react';
+import ApplicationSteps from '@/components/candidate/ApplicationSteps';
+import EmptyState from '@/components/common/EmptyState';
+import QueryError from '@/components/common/QueryError';
+import SegmentedControl from '@/components/common/SegmentedControl';
+import { buttonVariants } from '@/components/ui/button-variants';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useMyApplications } from '@/hooks/useMyApplications';
+import { getCandidateProgress, type CandidateTone } from '@/lib/candidateStatus';
+import { formatDate } from '@/lib/format';
+import { candidateLoginUrl } from '@/lib/loginRedirect';
+import { cn } from '@/lib/utils';
+import type { Application } from '@/types/applications';
 import {
   CalendarDays,
   CircleCheck,
@@ -12,25 +25,80 @@ import {
   Search,
   Sparkles,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import ApplicationSteps from '@/components/candidate/ApplicationSteps';
-import EmptyState from '@/components/common/EmptyState';
-import SegmentedControl from '@/components/common/SegmentedControl';
-import { buttonVariants } from '@/components/ui/button-variants';
-import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { getCandidateProgress, type CandidateTone } from '@/lib/candidateStatus';
-import { formatDate } from '@/lib/format';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
-import { useMyApplications } from '@/hooks/useMyApplications';
-import QueryError from '@/components/common/QueryError';
-import { candidateLoginUrl } from '@/lib/loginRedirect';
-import { cn } from '@/lib/utils';
-import type { Application } from '@/types/applications';
+import { useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 type Filter = 'all' | 'processing' | 'completed';
 
 const isCompleted = (app: Application) => ['PASSED', 'FAILED', 'REJECTED'].includes(app.status);
+
+const TOUR_PREVIEW_APPS: Application[] = [
+  {
+    id: 'tour-stage1-screened',
+    job: { id: 'tour-job-1', title: 'Senior Backend NodeJS / NestJS Developer' },
+    cvFileName: 'CV_Ung_Vien_Mau_V1.pdf',
+    cvSizeBytes: 185000,
+    cvMimeType: 'application/pdf',
+    status: 'SCREENED',
+    aiRecommendation: 'PASS',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'tour-stage1-rejected',
+    job: { id: 'tour-job-2', title: 'Digital Marketing Specialist' },
+    cvFileName: 'CV_Ung_Vien_Mau_Khong_Phu_Hop.pdf',
+    cvSizeBytes: 162000,
+    cvMimeType: 'application/pdf',
+    status: 'REJECTED',
+    aiRecommendation: 'REJECT',
+    createdAt: new Date(Date.now() - 86400000).toISOString(),
+    updatedAt: new Date(Date.now() - 86400000).toISOString(),
+  },
+  {
+    id: 'tour-stage2-invited',
+    job: { id: 'tour-job-3', title: 'Backend Engineer (Node.js / NestJS)' },
+    cvFileName: 'CV_Ung_Vien_Mau_V2.pdf',
+    cvSizeBytes: 210000,
+    cvMimeType: 'application/pdf',
+    status: 'INTERVIEW_INVITED',
+    aiRecommendation: 'PASS',
+    interviewId: 'tour-demo',
+    interview: {
+      id: 'tour-demo',
+      phase: 'NOT_STARTED',
+      inviteExpiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
+    },
+    createdAt: new Date(Date.now() - 172800000).toISOString(),
+    updatedAt: new Date(Date.now() - 172800000).toISOString(),
+  },
+  {
+    id: 'tour-stage2-passed',
+    job: { id: 'tour-job-4', title: 'Senior Frontend React / TypeScript Engineer' },
+    cvFileName: 'CV_Ung_Vien_Mau_Dat.pdf',
+    cvSizeBytes: 198000,
+    cvMimeType: 'application/pdf',
+    status: 'PASSED',
+    aiRecommendation: 'PASS',
+    interviewId: 'tour-pass',
+    interview: { id: 'tour-pass', phase: 'SUBMITTED', inviteExpiresAt: new Date().toISOString() },
+    createdAt: new Date(Date.now() - 259200000).toISOString(),
+    updatedAt: new Date(Date.now() - 259200000).toISOString(),
+  },
+  {
+    id: 'tour-stage2-failed',
+    job: { id: 'tour-job-5', title: 'Middle / Senior Data Analyst' },
+    cvFileName: 'CV_Ung_Vien_Mau_Chua_Dat.pdf',
+    cvSizeBytes: 175000,
+    cvMimeType: 'application/pdf',
+    status: 'FAILED',
+    aiRecommendation: 'REJECT',
+    interviewId: 'tour-fail',
+    interview: { id: 'tour-fail', phase: 'SUBMITTED', inviteExpiresAt: new Date().toISOString() },
+    createdAt: new Date(Date.now() - 345600000).toISOString(),
+    updatedAt: new Date(Date.now() - 345600000).toISOString(),
+  },
+];
 
 /** Đang chờ = xanh dương, thành công = xanh lá, thất bại = đỏ (khớp màu timeline). */
 const toneStyle: Record<
@@ -185,7 +253,8 @@ function statusMessage(app: Application): { icon: typeof Info; text: string; act
                 className={buttonVariants({
                   variant: 'outline',
                   size: 'sm',
-                  className: 'h-9 shrink-0 gap-1.5 border-blue-200 bg-white/80 text-blue-800 hover:bg-blue-50',
+                  className:
+                    'h-9 shrink-0 gap-1.5 border-blue-200 bg-white/80 text-blue-800 hover:bg-blue-50',
                 })}
               >
                 <MessageSquareText className="h-4 w-4" />
@@ -355,8 +424,12 @@ function ApplicationSkeletonList() {
 
 export default function CandidateApplicationsPage() {
   const [filter, setFilter] = useState<Filter>('all');
+  const [searchParams] = useSearchParams();
+  const isTourPreview = searchParams.get('tourPreview') === '1';
   const session = useCurrentUser();
-  const query = useMyApplications(session.user?.role === 'CANDIDATE' ? session.user.id : undefined);
+  const query = useMyApplications(
+    !isTourPreview && session.user?.role === 'CANDIDATE' ? session.user.id : undefined,
+  );
 
   if (session.isLoading) return <p role="status">Đang xác minh tài khoản…</p>;
   if (session.error)
@@ -368,6 +441,39 @@ export default function CandidateApplicationsPage() {
       </Link>
     );
   if (session.user.role !== 'CANDIDATE') return <p>Trang hồ sơ dành cho ứng viên.</p>;
+
+  if (isTourPreview) {
+    return (
+      <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-6">
+        <div className="flex flex-col justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-end">
+          <div>
+            <h1 className="text-page-title text-foreground">Hồ sơ của tôi</h1>
+            <p className="mt-1 text-slate-600">
+              Theo dõi tiến độ và kết quả đánh giá hồ sơ ứng tuyển
+            </p>
+          </div>
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
+            <Info className="h-3.5 w-3.5" />
+            Dữ liệu minh họa trong hướng dẫn
+          </span>
+        </div>
+
+        <div data-tour="tour-app-stage1" className="flex flex-col gap-5">
+          <ApplicationCard app={TOUR_PREVIEW_APPS[0]} />
+          <ApplicationCard app={TOUR_PREVIEW_APPS[1]} />
+        </div>
+
+        <div data-tour="tour-app-invited">
+          <ApplicationCard app={TOUR_PREVIEW_APPS[2]} />
+        </div>
+
+        <div data-tour="tour-app-results" className="flex flex-col gap-5">
+          <ApplicationCard app={TOUR_PREVIEW_APPS[3]} />
+          <ApplicationCard app={TOUR_PREVIEW_APPS[4]} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-6">

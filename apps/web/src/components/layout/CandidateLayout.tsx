@@ -1,6 +1,9 @@
+import { Compass, X } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router-dom';
 import CandidateFooter from '@/components/layout/CandidateFooter';
 import CandidateHeader from '@/components/layout/CandidateHeader';
+import { Button } from '@/components/ui/button';
+import { useCandidateTour } from '@/hooks/useCandidateTour';
 
 // Tọa độ (% viewport) của vùng sáng cam pha hazel đi 1 vòng tròn qua các tab của ứng viên:
 // Về công ty (trái dưới) → Việc làm (trái trên) → Hồ sơ của tôi (phải trên) → Tài khoản (phải dưới)
@@ -23,6 +26,7 @@ const ORBIT_STOPS = [
 
 export default function CandidateLayout() {
   const { pathname } = useLocation();
+  const { startTour, showPrompt, acceptPrompt, dismissPrompt, isTourActive } = useCandidateTour();
   const foundIndex = CANDIDATE_TABS.findIndex((tab) => tab.match(pathname));
   const activeIndex = foundIndex >= 0 ? foundIndex : 0;
   const spot = ORBIT_STOPS[activeIndex] ?? ORBIT_STOPS[0];
@@ -58,11 +62,69 @@ export default function CandidateLayout() {
         />
       </div>
 
-      <CandidateHeader />
+      <CandidateHeader onStartTour={startTour} />
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 md:px-8">
         <Outlet />
       </main>
       <CandidateFooter />
+
+      {/* Viền bo tròn ôm toàn bộ viewport khi đang chạy hướng dẫn */}
+      {isTourActive && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-2 z-[100002] rounded-[24px] border-2 border-amber-500/70 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.55),0_0_28px_rgba(234,138,62,0.24)] sm:inset-3"
+        />
+      )}
+
+      {/* Hộp xác nhận trước khi bắt đầu hướng dẫn cho ứng viên mới */}
+      {showPrompt && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="candidate-tour-confirm-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
+        >
+          <div className="relative w-full max-w-md rounded-2xl border border-amber-200/80 bg-white p-6 shadow-2xl">
+            <button
+              type="button"
+              onClick={dismissPrompt}
+              aria-label="Đóng thông báo hướng dẫn"
+              className="absolute right-4 top-4 rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+              <Compass className="h-5 w-5" />
+            </div>
+
+            <h2
+              id="candidate-tour-confirm-title"
+              className="text-base font-bold text-foreground"
+            >
+              Bắt đầu hướng dẫn ứng tuyển &amp; phỏng vấn?
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Chúng tôi sẽ dẫn bạn nhanh qua cách xem kỹ năng yêu cầu, nộp CV Vòng 1 và quy trình
+              tham gia phỏng vấn AI Vòng 2 trong khoảng 30 giây.
+            </p>
+
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <Button type="button" variant="outline" size="sm" onClick={dismissPrompt}>
+                Bỏ qua
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={acceptPrompt}
+                className="bg-[#1E5B47] text-white hover:bg-[#174939]"
+              >
+                Bắt đầu hướng dẫn
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

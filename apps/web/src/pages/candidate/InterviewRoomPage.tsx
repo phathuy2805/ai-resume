@@ -66,15 +66,16 @@ function InterviewHeader({ interviewId }: { interviewId: string }) {
 
 export default function InterviewRoomPage() {
   const { interviewId = '' } = useParams<{ interviewId: string }>();
+  const isTourDemo = interviewId === 'tour-demo';
   const navigate = useNavigate();
   const session = useCurrentUser();
   const applicationsQuery = useMyApplications(
-    session.user?.role === 'CANDIDATE' ? session.user.id : undefined,
+    !isTourDemo && session.user?.role === 'CANDIDATE' ? session.user.id : undefined,
   );
   const application = applicationsQuery.data?.find(
     (item) => (item.interview?.id ?? item.interviewId) === interviewId,
   );
-  const jobQuery = useJob(application?.job.id ?? '');
+  const jobQuery = useJob(isTourDemo ? '' : (application?.job.id ?? ''));
   const onAuthInvalid = useCallback(() => navigate('/login', { replace: true }), [navigate]);
   const {
     state,
@@ -88,9 +89,18 @@ export default function InterviewRoomPage() {
     startInterview,
     submitTextAnswer,
     submitVoiceAnswer,
-  } = useInterviewSocket({ interviewId, onAuthInvalid });
-  const transcriptQuery = useInterviewTranscript(interviewId, state?.phase === 'SUBMITTED');
-  const { hasVietnameseVoice, isSpeaking, speak, stop: stopSpeak } = useSpeak();
+  } = useInterviewSocket({ interviewId: isTourDemo ? '' : interviewId, onAuthInvalid });
+  const transcriptQuery = useInterviewTranscript(
+    isTourDemo ? '' : interviewId,
+    !isTourDemo && state?.phase === 'SUBMITTED',
+  );
+  const {
+    isSupported: isSpeakSupported,
+    hasVietnameseVoice,
+    isSpeaking,
+    speak,
+    stop: stopSpeak,
+  } = useSpeak();
 
   const voiceSupported = isVoiceRecordingSupported();
   const [step, setStep] = useState<PreparationStep>(1);
@@ -178,17 +188,16 @@ export default function InterviewRoomPage() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [state?.phase]);
 
-  // Đọc câu hỏi mới qua TTS bằng giọng tiếng Việt (nếu có sẵn giọng)
+  // Đọc câu hỏi mới qua TTS (ưu tiên giọng tiếng Việt, fallback giọng mặc định trình duyệt như Chrome)
   useEffect(() => {
     if (state?.phase !== 'IN_PROGRESS' || !state.currentQuestion) return;
     const turnKey = `${state.currentQuestion.turnId}:${state.currentQuestion.order}`;
     if (lastSpokenTurnKeyRef.current === turnKey) return;
-    lastSpokenTurnKeyRef.current = turnKey;
 
-    if (hasVietnameseVoice) {
-      speak(state.currentQuestion.text);
+    if (speak(state.currentQuestion.text, { allowFallback: true })) {
+      lastSpokenTurnKeyRef.current = turnKey;
     }
-  }, [state?.phase, state?.currentQuestion, hasVietnameseVoice, speak]);
+  }, [state?.phase, state?.currentQuestion, speak]);
 
   const handleTimeUp = useCallback(() => {
     setTimeUp(true);
@@ -271,7 +280,7 @@ export default function InterviewRoomPage() {
   const currentQuestionText = state?.currentQuestion?.text;
   const handleReplayQuestion = useCallback(() => {
     if (!currentQuestionText) return;
-    speak(currentQuestionText);
+    speak(currentQuestionText, { allowFallback: true });
   }, [speak, currentQuestionText]);
 
   const handleSwitchToTextMode = useCallback(() => {
@@ -287,6 +296,85 @@ export default function InterviewRoomPage() {
     stopSpeak();
     setAnswerMode('VOICE');
   }, [stopSpeak, voiceSupported]);
+
+  if (isTourDemo) {
+    return (
+      <RoomShell interviewId="tour-demo">
+        <Card className="space-y-6 p-6">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <span className="select-none text-xs font-medium uppercase tracking-wide text-primary blur-[4px]">
+                HireFlow
+              </span>
+              <h1 className="select-none text-lg font-bold text-foreground blur-[5px]">
+                Senior Backend NodeJS / NestJS Developer
+              </h1>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex select-none items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 blur-[4px]">
+                <Clock3 className="h-3.5 w-3.5 text-primary" />
+                15:00
+              </span>
+              <div className="flex select-none items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 blur-[4px]">
+                <Sparkles className="h-3.5 w-3.5 text-primary" />
+                <span>Câu 1/3</span>
+              </div>
+            </div>
+          </header>
+
+          <div
+            data-tour="tour-interview-question"
+            className="rounded-xl border border-primary/20 bg-primary/5 p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="select-none text-xs font-semibold uppercase tracking-wider text-primary blur-[4px]">
+                Câu hỏi 1
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 gap-1.5 text-xs text-primary hover:bg-primary/10"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                Nghe lại
+              </Button>
+            </div>
+            <p className="mt-2 select-none text-base font-semibold leading-relaxed text-foreground blur-[6px] sm:text-lg">
+              Hãy chia sẻ cách bạn thiết kế kiến trúc module NestJS và tối ưu truy vấn PostgreSQL
+              cho hệ thống chịu tải cao?
+            </p>
+            <p className="mt-2 select-none text-xs text-muted-foreground blur-[4px]">
+              Câu hỏi thực tế sẽ hiển thị rõ ràng theo từng vị trí và tự động đọc bằng tiếng Việt.
+            </p>
+          </div>
+
+          <div data-tour="tour-interview-answer" className="space-y-4 rounded-xl border border-border p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="select-none text-sm font-semibold text-foreground blur-[4px]">
+                Câu trả lời của bạn
+              </span>
+              <div className="inline-flex select-none rounded-lg border border-border bg-muted/40 p-0.5 text-xs blur-[3px]">
+                <span className="rounded-md bg-white px-2.5 py-1 font-medium text-foreground shadow-sm">
+                  Ghi âm giọng nói
+                </span>
+                <span className="px-2.5 py-1 text-muted-foreground">Nhập chữ</span>
+              </div>
+            </div>
+            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-slate-50/70 p-6 text-center">
+              <Button type="button" size="sm" className="gap-2 bg-[#1E5B47] text-white">
+                <Mic className="h-4 w-4" />
+                Bắt đầu ghi âm
+              </Button>
+              <p className="select-none text-xs text-muted-foreground blur-[5px]">
+                Nội dung ghi âm sẽ tự động chuyển thành văn bản để AI chấm 4 tiêu chí...
+              </p>
+            </div>
+          </div>
+        </Card>
+      </RoomShell>
+    );
+  }
 
   if (session.isLoading || applicationsQuery.isLoading) {
     return (
@@ -479,7 +567,7 @@ export default function InterviewRoomPage() {
                   >
                     Câu hỏi {currentQuestion.order}
                   </span>
-                  {hasVietnameseVoice && (
+                  {isSpeakSupported && (
                     <Button
                       type="button"
                       variant="ghost"
@@ -498,7 +586,9 @@ export default function InterviewRoomPage() {
                 </p>
                 {isSpeaking && (
                   <p className="mt-2 text-xs text-primary/80">
-                    Đang đọc câu hỏi bằng giọng tiếng Việt…
+                    {hasVietnameseVoice
+                      ? 'Đang đọc câu hỏi bằng giọng tiếng Việt…'
+                      : 'Đang đọc câu hỏi…'}
                   </p>
                 )}
               </div>

@@ -110,7 +110,7 @@ export default function CandidateJobDetailPage() {
             </Card>
           )}
 
-          <Card className="flex flex-col gap-4 p-6">
+          <Card data-tour="candidate-job-skills" className="flex flex-col gap-4 p-6">
             <h2 className="flex items-center gap-1.5 text-card-title text-foreground">
               <BrainCircuit className="h-5 w-5 text-primary" />
               Kỹ năng yêu cầu
@@ -146,7 +146,7 @@ export default function CandidateJobDetailPage() {
           <AboutCompanyCard />
         </div>
 
-        <div className="lg:sticky lg:top-24 lg:col-span-5">
+        <div data-tour="candidate-apply-card" className="lg:sticky lg:top-24 lg:col-span-5">
           <ApplyCard key={`${job.id}:${session.user?.id ?? 'guest'}`} job={job} />
         </div>
       </div>
