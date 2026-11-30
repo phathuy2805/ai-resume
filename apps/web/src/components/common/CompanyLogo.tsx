@@ -33,7 +33,7 @@ export default function CompanyLogo({
         <img
           src={logoUrl}
           alt={`Logo ${name}`}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain"
           onError={() => setFailed(true)}
         />
       </span>
