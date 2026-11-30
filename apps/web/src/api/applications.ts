@@ -78,6 +78,18 @@ export async function getCvUrl(id: string, signal?: AbortSignal): Promise<CvUrlR
   return unwrap(response.data);
 }
 
+/** Candidate: Get presigned signed URL to view their own submitted CV. */
+export async function getMyApplicationCvUrl(
+  id: string,
+  signal?: AbortSignal,
+): Promise<CvUrlResult> {
+  const response = await apiClient.get<ApiResponse<CvUrlResult>>(
+    `/me/applications/${encodeURIComponent(id)}/cv-url`,
+    { signal },
+  );
+  return unwrap(response.data);
+}
+
 /** HR: Submit hiring decision (APPROVE / REJECT) for an application in SCREENED status. */
 export async function decideApplication(
   id: string,

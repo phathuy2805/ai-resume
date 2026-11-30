@@ -80,7 +80,7 @@ describe('CandidateApplicationsPage', () => {
     );
   });
 
-  it('chỉ hiển thị nút phỏng vấn khi BE trả interviewId thật', () => {
+  it('INTERVIEW_INVITED hiển thị cả nút "Xem chi tiết kết quả" và nút "Vào phỏng vấn" khi có interviewId thật', () => {
     mockQuery({
       data: [
         app('a1', 'INTERVIEW_INVITED', {
@@ -97,6 +97,9 @@ describe('CandidateApplicationsPage', () => {
     renderPage();
     expect(screen.getByRole('link', { name: /Vào phỏng vấn/ }).getAttribute('href')).toBe(
       '/candidate/interviews/iv-1',
+    );
+    expect(screen.getByRole('link', { name: /Xem chi tiết kết quả/ }).getAttribute('href')).toBe(
+      '/candidate/applications/a1/feedback',
     );
     expect(screen.queryByRole('link', { name: /Tiếp tục phỏng vấn/ })).toBeNull();
     expect(screen.getByText(/Hạn tham gia:/)).toBeDefined();
@@ -139,11 +142,11 @@ describe('CandidateApplicationsPage', () => {
     expect(screen.queryByRole('link', { name: /Tiếp tục phỏng vấn/ })).toBeNull();
   });
 
-  it('PASSED/FAILED có nút "Xem phản hồi" dẫn tới trang feedback', () => {
+  it('PASSED/FAILED có nút "Xem chi tiết kết quả" dẫn tới trang feedback', () => {
     mockQuery({ data: [app('p1', 'PASSED'), app('f1', 'FAILED')] });
     renderPage();
     const hrefs = screen
-      .getAllByRole('link', { name: /Xem phản hồi/ })
+      .getAllByRole('link', { name: /Xem chi tiết kết quả/ })
       .map((link) => link.getAttribute('href'));
     expect(hrefs).toEqual([
       '/candidate/applications/p1/feedback',
@@ -151,14 +154,14 @@ describe('CandidateApplicationsPage', () => {
     ]);
   });
 
-  it('hồ sơ REJECTED có link phản hồi, trạng thái đang xét và EVALUATED thì không', () => {
+  it('hồ sơ REJECTED có link xem chi tiết kết quả, trạng thái đang xét và EVALUATED thì không', () => {
     mockQuery({ data: [app('s1', 'SCREENING'), app('e1', 'EVALUATED'), app('r1', 'REJECTED')] });
     renderPage();
-    expect(screen.getByRole('link', { name: /Xem phản hồi/ }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: /Xem chi tiết kết quả/ }).getAttribute('href')).toBe(
       '/candidate/applications/r1/feedback',
     );
     expect(screen.queryByRole('link', { name: /Tiếp tục phỏng vấn/ })).toBeNull();
-    expect(screen.getAllByRole('link', { name: /Xem phản hồi/ })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: /Xem chi tiết kết quả/ })).toHaveLength(1);
   });
 
   it('không lộ điểm, đề xuất AI hay chữ "lỗi" với mọi trạng thái', () => {

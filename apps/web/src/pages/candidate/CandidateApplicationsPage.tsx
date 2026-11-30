@@ -44,28 +44,28 @@ const toneStyle: Record<
     icon: 'text-slate-500',
   },
   progress: {
-    pill: 'border-blue-200 bg-blue-50 text-blue-700',
-    dot: 'animate-pulse bg-blue-500',
-    banner: 'border-blue-200 bg-blue-50 text-blue-900',
-    icon: 'text-blue-600',
+    pill: 'border-emerald-200 bg-emerald-50/70 text-emerald-800',
+    dot: 'animate-pulse bg-[#1E5B47]',
+    banner: 'border-border bg-secondary/45 text-foreground',
+    icon: 'text-[#1E5B47]',
   },
-  // Được mời phỏng vấn: vẫn là đang chờ nhưng cần ứng viên hành động nên đậm hơn.
+  // Được mời phỏng vấn: nổi bật bằng màu xanh lá chủ đạo để ứng viên thấy ngay cần hành động.
   action: {
-    pill: 'border-blue-600 bg-blue-600 text-white',
-    dot: 'bg-white',
-    banner: 'border-blue-200 bg-blue-50 text-blue-900',
-    icon: 'text-blue-600',
+    pill: 'border-[#1E5B47] bg-[#1E5B47] text-white',
+    dot: 'bg-emerald-200',
+    banner: 'border-emerald-200/90 bg-emerald-50/60 text-emerald-950',
+    icon: 'text-[#1E5B47]',
   },
   success: {
-    pill: 'border-green-200 bg-green-50 text-green-700',
-    dot: 'bg-green-500',
-    banner: 'border-green-200 bg-green-100/70 text-green-900',
-    icon: 'text-green-600',
+    pill: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    dot: 'bg-emerald-600',
+    banner: 'border-emerald-200 bg-emerald-50/70 text-emerald-950',
+    icon: 'text-emerald-700',
   },
   failed: {
     pill: 'border-rose-200 bg-rose-50 text-rose-700',
     dot: 'bg-rose-500',
-    banner: 'border-rose-100 bg-rose-50 text-rose-900',
+    banner: 'border-rose-200/80 bg-rose-50/60 text-rose-900',
     icon: 'text-rose-600',
   },
 };
@@ -108,10 +108,11 @@ function statusMessage(app: Application): { icon: typeof Info; text: string; act
               className={buttonVariants({
                 variant: 'outline',
                 size: 'sm',
-                className: 'h-9 shrink-0',
+                className: 'h-9 shrink-0 gap-1.5',
               })}
             >
-              Xem phản hồi
+              <MessageSquareText className="h-4 w-4" />
+              Xem chi tiết kết quả
             </Link>
           )}
         </div>
@@ -120,7 +121,24 @@ function statusMessage(app: Application): { icon: typeof Info; text: string; act
   }
 
   if (interviewPhase === 'EXPIRED' || isInviteExpired) {
-    return { icon: Clock3, text: 'Đã quá hạn phỏng vấn.' };
+    return {
+      icon: Clock3,
+      text: 'Đã quá hạn phỏng vấn.',
+      action:
+        app.status === 'INTERVIEW_INVITED' ? (
+          <Link
+            to={feedbackTarget}
+            className={buttonVariants({
+              variant: 'outline',
+              size: 'sm',
+              className: 'h-9 shrink-0 gap-1.5',
+            })}
+          >
+            <MessageSquareText className="h-4 w-4" />
+            Xem chi tiết kết quả
+          </Link>
+        ) : undefined,
+    };
   }
 
   switch (app.status) {
@@ -151,24 +169,39 @@ function statusMessage(app: Application): { icon: typeof Info; text: string; act
             })}
           >
             <MessageSquareText className="h-4 w-4" />
-            Xem phản hồi
+            Xem chi tiết kết quả
           </Link>
         ),
       };
     case 'INTERVIEW_INVITED':
       return {
         icon: Sparkles,
-        text: 'Chúc mừng! Bạn đã được mời tham gia vòng phỏng vấn.',
-        action: interviewTarget ? (
+        text: 'Chúc mừng! Bạn đã vượt qua vòng xét duyệt CV và được mời tham gia phỏng vấn.',
+        action: (
           <div className="flex flex-col items-end gap-1">
-            <Link
-              to={interviewTarget}
-              className={buttonVariants({ size: 'sm', className: 'h-9 shrink-0 gap-1.5' })}
-            >
-              <Play className="h-4 w-4 fill-current" />
-              Vào phỏng vấn
-            </Link>
-            {inviteExpiresAt && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Link
+                to={feedbackTarget}
+                className={buttonVariants({
+                  variant: 'outline',
+                  size: 'sm',
+                  className: 'h-9 shrink-0 gap-1.5 border-blue-200 bg-white/80 text-blue-800 hover:bg-blue-50',
+                })}
+              >
+                <MessageSquareText className="h-4 w-4" />
+                Xem chi tiết kết quả
+              </Link>
+              {interviewTarget && (
+                <Link
+                  to={interviewTarget}
+                  className={buttonVariants({ size: 'sm', className: 'h-9 shrink-0 gap-1.5' })}
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  Vào phỏng vấn
+                </Link>
+              )}
+            </div>
+            {interviewTarget && inviteExpiresAt && (
               <span className="text-[11px] text-muted-foreground">
                 Hạn tham gia:{' '}
                 {new Date(inviteExpiresAt).toLocaleString('vi-VN', {
@@ -178,7 +211,7 @@ function statusMessage(app: Application): { icon: typeof Info; text: string; act
               </span>
             )}
           </div>
-        ) : undefined,
+        ),
       };
     case 'INTERVIEWING':
       return {
@@ -213,7 +246,7 @@ function statusMessage(app: Application): { icon: typeof Info; text: string; act
             })}
           >
             <MessageSquareText className="h-4 w-4" />
-            Xem phản hồi
+            Xem chi tiết kết quả
           </Link>
         ),
       };
@@ -231,7 +264,7 @@ function statusMessage(app: Application): { icon: typeof Info; text: string; act
             })}
           >
             <MessageSquareText className="h-4 w-4" />
-            Xem phản hồi
+            Xem chi tiết kết quả
           </Link>
         ),
       };
@@ -346,7 +379,7 @@ export default function CandidateApplicationsPage() {
           </p>
         </div>
         {query.data && query.data.length > 0 && (
-          <SegmentedControl
+          <SegmentedControl<Filter>
             ariaLabel="Lọc hồ sơ"
             className="self-start sm:self-auto"
             value={filter}
