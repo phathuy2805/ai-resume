@@ -190,6 +190,9 @@ export function useInterviewSocket({ interviewId, onAuthInvalid }: InterviewSock
       setIsPreparing(false);
       setIsSubmitting(false);
       setError(null);
+      // interview:start chỉ trả về câu hỏi đầu tiên, không kèm sessionExpiresAt;
+      // xin lại state để có hạn phiên và hiển thị đồng hồ đếm ngược ngay.
+      if (!previous.sessionExpiresAt) socket.emit(EVENTS.join, { interviewId });
     });
 
     socket.on(

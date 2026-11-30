@@ -173,4 +173,61 @@ describe('useInterviewSocket', () => {
     });
     unmount();
   });
+
+  it('xin lại state sau câu hỏi đầu tiên khi chưa có sessionExpiresAt để hiện đếm ngược ngay', () => {
+    const { unmount } = renderHook(() => useInterviewSocket({ interviewId: 'iv-1' }));
+    const notStarted = {
+      interviewId: 'iv-1',
+      status: 'INTERVIEW_INVITED',
+      phase: 'NOT_STARTED',
+      inviteExpiresAt: '2026-12-01',
+      sessionExpiresAt: null,
+      expiresAt: '2026-12-01',
+      isExpired: false,
+      recordingConsentAt: null,
+      startedAt: null,
+      completedAt: null,
+      transcriptStatus: 'NONE',
+      processingDelayed: false,
+      totalQuestions: 0,
+      currentQuestion: null,
+      answeredTurns: [],
+    };
+    act(() => {
+      socketMocks.socket.connected = true;
+      socketMocks.handlers.get('connect')?.();
+      socketMocks.handlers.get('interview:state')?.(notStarted);
+    });
+    socketMocks.socket.emit.mockClear();
+
+    act(() =>
+      socketMocks.handlers.get('interview:question')?.({
+        turnId: 'turn-1',
+        order: 1,
+        total: 3,
+        text: 'Câu 1?',
+      }),
+    );
+    expect(socketMocks.socket.emit).toHaveBeenCalledWith('interview:join', { interviewId: 'iv-1' });
+
+    act(() =>
+      socketMocks.handlers.get('interview:state')?.({
+        ...notStarted,
+        status: 'INTERVIEWING',
+        phase: 'IN_PROGRESS',
+        sessionExpiresAt: '2026-12-02',
+      }),
+    );
+    socketMocks.socket.emit.mockClear();
+    act(() =>
+      socketMocks.handlers.get('interview:question')?.({
+        turnId: 'turn-2',
+        order: 2,
+        total: 3,
+        text: 'Câu 2?',
+      }),
+    );
+    expect(socketMocks.socket.emit).not.toHaveBeenCalled();
+    unmount();
+  });
 });

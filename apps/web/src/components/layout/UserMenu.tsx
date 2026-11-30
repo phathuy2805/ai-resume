@@ -66,7 +66,7 @@ export default function UserMenu({ showDetails = true }: { showDetails?: boolean
     } catch (error) {
       notifyError(error);
     } finally {
-      navigate('/', { replace: true });
+      navigate('/login', { replace: true });
       setLeaving(false);
     }
   };
