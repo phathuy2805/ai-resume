@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
 import {
   ConnectedSocket,
   MessageBody,
@@ -7,6 +8,7 @@ import {
   type OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
+  WebSocketServer,
 } from '@nestjs/websockets';
 import type { Namespace } from 'socket.io';
 import type { z } from 'zod';
@@ -16,6 +18,7 @@ import { Public } from '../../shared/decorators/public.decorator.js';
 import { TokenService } from '../../shared/services/token.service.js';
 import {
   INTERVIEW_AUTH_ERRORS,
+  INTERVIEW_COMPLETED_EVENT,
   INTERVIEW_ERROR_CODES,
   INTERVIEW_EVENTS,
   INTERVIEW_NAMESPACE,
@@ -29,6 +32,7 @@ import {
 } from './interviews.schema.js';
 import { InterviewsService } from './interviews.service.js';
 import type {
+  InterviewCompletedEventPayload,
   InterviewErrorPayload,
   InterviewPreparingPayload,
   InterviewSocket,
@@ -44,6 +48,9 @@ import type {
 })
 export class InterviewGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(InterviewGateway.name);
+
+  @WebSocketServer()
+  private readonly server?: Namespace;
 
   constructor(
     private readonly tokenService: TokenService,
@@ -98,7 +105,11 @@ export class InterviewGateway implements OnGatewayInit, OnGatewayConnection, OnG
       const body = this.parsePayload(InterviewJoinPayloadSchema, rawBody);
       const state = await this.interviewsService.joinInterview(body.interviewId, user.id);
 
+      if (client.data.interviewId && client.data.interviewId !== body.interviewId) {
+        await client.leave(interviewRoom(client.data.interviewId));
+      }
       client.data.interviewId = body.interviewId;
+      await client.join(interviewRoom(body.interviewId));
       client.emit(INTERVIEW_EVENTS.STATE, state);
     } catch (error) {
       this.handleWebSocketError(client, error);
@@ -161,6 +172,28 @@ export class InterviewGateway implements OnGatewayInit, OnGatewayConnection, OnG
       client.emit(INTERVIEW_EVENTS.COMPLETED, result.completed);
     } catch (error) {
       this.handleWebSocketError(client, error);
+    }
+  }
+
+  /**
+   * Phiên kết thúc (trả lời xong, hoặc server tự kết thúc khi hết giờ): đẩy trạng thái mới
+   * cho mọi tab đang mở phiên, để màn hình chuyển sang "Đã hoàn thành" mà không phải chờ thao tác.
+   */
+  @OnEvent(INTERVIEW_COMPLETED_EVENT)
+  async handleInterviewCompleted(payload: InterviewCompletedEventPayload): Promise<void> {
+    if (!this.server || !payload?.interviewId) {
+      return;
+    }
+    try {
+      const state = await this.interviewsService.getSessionState(payload.interviewId);
+      if (state) {
+        this.server.to(interviewRoom(payload.interviewId)).emit(INTERVIEW_EVENTS.STATE, state);
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Không đẩy được trạng thái phiên interview=${payload.interviewId}: ${reason}`,
+      );
     }
   }
 
@@ -231,4 +264,8 @@ export class InterviewGateway implements OnGatewayInit, OnGatewayConnection, OnG
   private isTokenExpiredError(error: unknown): boolean {
     return error instanceof Error && error.name === 'TokenExpiredError';
   }
+}
+
+function interviewRoom(interviewId: string): string {
+  return `interview:${interviewId}`;
 }

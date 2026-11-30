@@ -4,7 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { INTERVIEW_ERROR_CODES } from './interviews.constant.js';
+import { INTERVIEW_ERROR_CODES, INTERVIEW_SESSION_MINUTES } from './interviews.constant.js';
 
 /**
  * Mã lỗi của API upload audio (W3-BE-02). Lỗi về phiên dùng lại mã của gateway
@@ -29,7 +29,7 @@ export const InterviewNotInProgressException = new ConflictException({
 });
 
 export const InterviewSessionExpiredException = new ConflictException({
-  message: 'Phiên phỏng vấn đã quá hạn hoàn thành (24 giờ kể từ khi bắt đầu)',
+  message: `Phiên phỏng vấn đã hết thời gian làm bài (${INTERVIEW_SESSION_MINUTES} phút kể từ khi bắt đầu)`,
   code: INTERVIEW_ERROR_CODES.INTERVIEW_EXPIRED,
 });
 

@@ -13,7 +13,11 @@ import {
   TurnNotFoundException,
 } from '../interview-audio.error.js';
 import { InterviewAudioService } from '../interview-audio.service.js';
-import { INTERVIEW_ERROR_CODES, INTERVIEW_SESSION_TTL_MS } from '../interviews.constant.js';
+import {
+  INTERVIEW_ERROR_CODES,
+  INTERVIEW_SESSION_GRACE_MS,
+  INTERVIEW_SESSION_TTL_MS,
+} from '../interviews.constant.js';
 import type { InterviewSessionRecord, InterviewsRepository } from '../interviews.repository.js';
 import type { InterviewsService } from '../interviews.service.js';
 
@@ -189,9 +193,13 @@ describe('InterviewAudioService.uploadTurnAudio', () => {
     expectNothingSaved();
   });
 
-  it('quá 24 giờ → tự kết thúc phiên rồi 409 INTERVIEW_EXPIRED', async () => {
+  it('quá thời lượng phiên + ân hạn → tự kết thúc phiên rồi 409 INTERVIEW_EXPIRED', async () => {
     repo.findSessionById.mockResolvedValue(
-      makeSession({ startedAt: new Date(Date.now() - INTERVIEW_SESSION_TTL_MS - 1000) }),
+      makeSession({
+        startedAt: new Date(
+          Date.now() - INTERVIEW_SESSION_TTL_MS - INTERVIEW_SESSION_GRACE_MS - 1000,
+        ),
+      }),
     );
     await expect(upload()).rejects.toBe(InterviewSessionExpiredException);
     expect(interviewsService.autoCompleteIfSessionExpired).toHaveBeenCalledWith(INTERVIEW_ID);

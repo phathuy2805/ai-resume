@@ -32,7 +32,7 @@ export class InterviewTranscriptService {
       throw InterviewNotFoundForTranscriptException;
     }
 
-    // Quá 24 giờ mà chưa đóng: đóng phiên (như gateway) rồi coi như đã nộp.
+    // Quá thời lượng phiên (kể cả ân hạn) mà chưa đóng: đóng phiên (như gateway) rồi coi như đã nộp.
     if (session.completedAt === null && isSessionDeadlinePassed(session)) {
       await this.interviewsService.autoCompleteIfSessionExpired(interviewId);
       session = (await this.interviewsRepo.findSessionById(interviewId)) ?? session;

@@ -2783,7 +2783,7 @@
     },
     "/api/interviews/{interviewId}/turns/{turnId}/audio": {
       "post": {
-        "description": "Multipart form-data, field `audio`: 1 file webm / mp4 / ogg / wav, tối đa 5MB (~2 phút).\n\nChỉ nhận khi phiên đang diễn ra (đã bắt đầu, chưa nộp, chưa quá 24 giờ) và `turnId` là câu đang hỏi.\n\nFile được lưu lên S3 và gắn vào câu; upload lại trước khi gửi sẽ ghi đè. **Không nhận dạng giọng nói ở bước này** — chữ được nhận dạng một lần khi phiên kết thúc.\n\nSau khi nhận `{ audioKey }`, FE gửi `interview:answer { turnId, source: \"VOICE\" }` qua Socket.IO để sang câu tiếp.",
+        "description": "Multipart form-data, field `audio`: 1 file webm / mp4 / ogg / wav, tối đa 5MB (~2 phút).\n\nChỉ nhận khi phiên đang diễn ra (đã bắt đầu, chưa nộp, chưa quá thời lượng phiên `INTERVIEW_SESSION_MINUTES` + 60 giây ân hạn) và `turnId` là câu đang hỏi.\n\nFile được lưu lên S3 và gắn vào câu; upload lại trước khi gửi sẽ ghi đè. **Không nhận dạng giọng nói ở bước này** — chữ được nhận dạng một lần khi phiên kết thúc.\n\nSau khi nhận `{ audioKey }`, FE gửi `interview:answer { turnId, source: \"VOICE\" }` qua Socket.IO để sang câu tiếp.",
         "operationId": "InterviewAudioController_uploadTurnAudio",
         "parameters": [
           {
@@ -2932,7 +2932,7 @@
             }
           },
           "409": {
-            "description": "Phiên chưa bắt đầu / đã nộp, đã quá hạn 24 giờ, hoặc turnId không phải câu đang hỏi (đã trả lời / chưa tới)",
+            "description": "Phiên chưa bắt đầu / đã nộp, đã quá thời lượng phiên (kể cả ân hạn), hoặc turnId không phải câu đang hỏi (đã trả lời / chưa tới)",
             "content": {
               "application/json": {
                 "examples": {
@@ -2946,10 +2946,10 @@
                     }
                   },
                   "INTERVIEW_EXPIRED": {
-                    "summary": "Phiên phỏng vấn đã quá hạn hoàn thành (24 giờ kể từ khi bắt đầu)",
+                    "summary": "Phiên phỏng vấn đã hết thời gian làm bài (15 phút kể từ khi bắt đầu)",
                     "value": {
                       "statusCode": 409,
-                      "message": "Phiên phỏng vấn đã quá hạn hoàn thành (24 giờ kể từ khi bắt đầu)",
+                      "message": "Phiên phỏng vấn đã hết thời gian làm bài (15 phút kể từ khi bắt đầu)",
                       "code": "INTERVIEW_EXPIRED",
                       "timestamp": "2026-11-28T03:00:00.000Z"
                     }
@@ -3014,7 +3014,7 @@
     },
     "/api/me/interviews/{interviewId}/transcript": {
       "get": {
-        "description": "Chỉ ứng viên sở hữu phiên, chỉ khi phiên đã nộp (trả lời xong hoặc tự đóng do quá 24 giờ). Xem được cả khi đã có kết quả.\n\n`status = PROCESSING`: còn câu giọng nói đang chuyển thành chữ → FE hiện \"Đang chuyển câu trả lời thành chữ…\" và gọi lại khoảng 5 giây/lần. `status = READY`: đã xong.\n\nTừng câu: `transcriptStatus` DONE → hiện `answerText`; NO_SPEECH → \"Không nghe thấy lời nói\" (gồm cả câu bỏ trống); FAILED → \"Chưa nhận dạng được câu trả lời\".\n\nKhông trả điểm, nhận xét, đề xuất AI. Không có API sửa transcript.",
+        "description": "Chỉ ứng viên sở hữu phiên, chỉ khi phiên đã nộp (trả lời xong hoặc tự đóng do hết thời gian). Xem được cả khi đã có kết quả.\n\n`status = PROCESSING`: còn câu giọng nói đang chuyển thành chữ → FE hiện \"Đang chuyển câu trả lời thành chữ…\" và gọi lại khoảng 5 giây/lần. `status = READY`: đã xong.\n\nTừng câu: `transcriptStatus` DONE → hiện `answerText`; NO_SPEECH → \"Không nghe thấy lời nói\" (gồm cả câu bỏ trống); FAILED → \"Chưa nhận dạng được câu trả lời\".\n\nKhông trả điểm, nhận xét, đề xuất AI. Không có API sửa transcript.",
         "operationId": "InterviewTranscriptController_getCandidateTranscript",
         "parameters": [
           {

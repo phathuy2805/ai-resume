@@ -63,7 +63,7 @@ export const ApiUploadTurnAudioDoc = () =>
       summary: 'Ứng viên upload file ghi âm câu trả lời của câu đang hỏi (W3-BE-02)',
       description: [
         'Multipart form-data, field `audio`: 1 file webm / mp4 / ogg / wav, tối đa 5MB (~2 phút).',
-        'Chỉ nhận khi phiên đang diễn ra (đã bắt đầu, chưa nộp, chưa quá 24 giờ) và `turnId` là câu đang hỏi.',
+        'Chỉ nhận khi phiên đang diễn ra (đã bắt đầu, chưa nộp, chưa quá thời lượng phiên `INTERVIEW_SESSION_MINUTES` + 60 giây ân hạn) và `turnId` là câu đang hỏi.',
         'File được lưu lên S3 và gắn vào câu; upload lại trước khi gửi sẽ ghi đè. **Không nhận dạng giọng nói ở bước này** — chữ được nhận dạng một lần khi phiên kết thúc.',
         'Sau khi nhận `{ audioKey }`, FE gửi `interview:answer { turnId, source: "VOICE" }` qua Socket.IO để sang câu tiếp.',
       ].join('\n\n'),
@@ -108,7 +108,7 @@ export const ApiUploadTurnAudioDoc = () =>
     }),
     ApiConflictResponse({
       description:
-        'Phiên chưa bắt đầu / đã nộp, đã quá hạn 24 giờ, hoặc turnId không phải câu đang hỏi (đã trả lời / chưa tới)',
+        'Phiên chưa bắt đầu / đã nộp, đã quá thời lượng phiên (kể cả ân hạn), hoặc turnId không phải câu đang hỏi (đã trả lời / chưa tới)',
       examples: {
         ...exampleOf(InterviewNotInProgressException),
         ...exampleOf(InterviewSessionExpiredException),

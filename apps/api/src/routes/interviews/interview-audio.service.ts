@@ -58,7 +58,8 @@ export class InterviewAudioService {
       throw InterviewNotInProgressException;
     }
 
-    // 4. Chưa quá 24 giờ. Quá hạn thì tự kết thúc phiên như gateway (phát interview.completed).
+    // 4. Chưa quá thời lượng phiên + ân hạn (câu gửi ở giây cuối vẫn được nhận).
+    //    Quá hạn thì tự kết thúc phiên như gateway (phát interview.completed).
     if (isSessionDeadlinePassed(session)) {
       await this.interviewsService.autoCompleteIfSessionExpired(interviewId);
       throw InterviewSessionExpiredException;

@@ -29,7 +29,7 @@ type TurnOutcome = { status: TurnTranscriptStatus; answerText: string | null };
  * Được W3-BE-03 (InterviewProcessingService) gọi trước bước AI chấm.
  *
  * - Câu chữ (TEXT): giữ nguyên chữ ứng viên gõ → DONE.
- * - Câu chưa trả lời (phiên tự đóng khi quá 24 giờ) hoặc không có file → để trống, NO_SPEECH.
+ * - Câu chưa trả lời (phiên tự đóng khi hết thời gian) hoặc không có file → để trống, NO_SPEECH.
  * - Câu giọng nói PENDING / FAILED: tải file từ S3 → WAV 16kHz mono → transcribe() qua hàng đợi AI.
  *   Có lời → DONE; im lặng → NO_SPEECH; lỗi → FAILED (trả về trong failedTurnIds).
  * - Câu đã DONE / NO_SPEECH không nhận dạng lại. `retryFailedOnly` (HR đánh giá lại) chỉ xử lý câu FAILED.
@@ -109,7 +109,7 @@ export class InterviewTranscriptionService implements InterviewTranscriber {
       answeredAt: Date | null;
     },
   ): Promise<TurnOutcome> {
-    // Câu chưa gửi (phiên tự đóng khi quá 24 giờ) hoặc không có file: coi như bỏ trống.
+    // Câu chưa gửi (phiên tự đóng khi hết thời gian) hoặc không có file: coi như bỏ trống.
     if (turn.answeredAt === null || !turn.audioS3Key) {
       return { status: TurnTranscriptStatus.NO_SPEECH, answerText: null };
     }

@@ -551,7 +551,7 @@ const { score, feedback, timings } = await evaluateInterview(
       question: turn.question,
       type: turn.questionType, // TECHNICAL / SITUATIONAL / EXPERIENCE
       targetSkill: turn.targetSkill,
-      answer: isEmpty ? null : turn.answerText, // null = bỏ trống (gồm NO_SPEECH, câu bỏ dở khi quá hạn 24 giờ)
+      answer: isEmpty ? null : turn.answerText, // null = bỏ trống (gồm NO_SPEECH, câu bỏ dở khi hết thời gian phiên)
       source: turn.source, // 'VOICE' | 'TEXT'
     })),
     parsedJd: job.parsedJd,

@@ -44,6 +44,11 @@ export interface VoiceAnswerRecorderProps {
   onSwitchToText: () => void;
   /** Đồng bộ lại trạng thái phiên qua `interview:join` khi server báo turn/state lệch. */
   onSyncState?: () => void;
+  /**
+   * Hết thời gian làm bài: đang ghi thì tự dừng và gửi, đã ghi xong mà chưa gửi thì tự gửi
+   * (server còn nhận trong ân hạn); không cho ghi âm mới / ghi lại.
+   */
+  timeUp?: boolean;
 }
 
 function VoiceAnswerRecorderBody({
@@ -57,6 +62,7 @@ function VoiceAnswerRecorderBody({
   onAnswerSubmitted,
   onSwitchToText,
   onSyncState,
+  timeUp = false,
 }: VoiceAnswerRecorderProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<AudioUploadErrorInfo | null>(null);
@@ -167,6 +173,32 @@ function VoiceAnswerRecorderBody({
     }
   };
 
+  // Hết giờ: tự dừng ghi âm rồi tự gửi bản ghi (chỉ một lần cho mỗi câu).
+  const handleSubmitAudioRef = useRef(handleSubmitAudio);
+  useEffect(() => {
+    handleSubmitAudioRef.current = handleSubmitAudio;
+  });
+  const autoSubmitPendingRef = useRef(false);
+  const autoSubmitDoneRef = useRef(false);
+  const { status: recorderStatus, stopRecording, canSubmit } = recorder;
+
+  useEffect(() => {
+    if (!timeUp || autoSubmitDoneRef.current) return;
+    if (recorderStatus === 'recording') {
+      autoSubmitPendingRef.current = true;
+      stopRecording();
+    } else if (recorderStatus === 'stopped') {
+      autoSubmitPendingRef.current = true;
+    }
+  }, [timeUp, recorderStatus, stopRecording]);
+
+  useEffect(() => {
+    if (!autoSubmitPendingRef.current || !canSubmit || isUploading) return;
+    autoSubmitPendingRef.current = false;
+    autoSubmitDoneRef.current = true;
+    void handleSubmitAudioRef.current();
+  }, [timeUp, recorderStatus, canSubmit, isUploading]);
+
   const shouldSuggestTextMode =
     uploadError?.isRateLimited ||
     uploadError?.suggestTextMode ||
@@ -202,7 +234,7 @@ function VoiceAnswerRecorderBody({
             type="button"
             size="lg"
             className="h-11 gap-2 px-6"
-            disabled={disabled || isUploading || recorder.status === 'requesting'}
+            disabled={disabled || timeUp || isUploading || recorder.status === 'requesting'}
             onClick={handleStart}
           >
             {recorder.status === 'requesting' ? (
@@ -307,7 +339,7 @@ function VoiceAnswerRecorderBody({
               variant="outline"
               size="sm"
               className="h-9 gap-1.5"
-              disabled={!recorder.canReRecord || isUploading || disabled}
+              disabled={!recorder.canReRecord || isUploading || disabled || timeUp}
               onClick={handleReRecord}
             >
               <RotateCcw className="h-4 w-4" />

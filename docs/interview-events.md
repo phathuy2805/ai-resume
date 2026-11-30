@@ -8,7 +8,7 @@ Tài liệu thống nhất giao thức Socket.IO cho phiên phỏng vấn AI gi�
 > - **Fallback (`TEXT`):** Khi máy ứng viên hỏng/không có micro, gửi `interview:answer { turnId, source: "TEXT", text }`. Nếu lượt đó đã từng upload audio trước đó, BE xóa `audioS3Key` và đặt `transcriptStatus = null`.
 > - **2 mốc thời hạn (hằng số trong code):**
 >   - **Hạn tham gia (`inviteExpiresAt`):** **7 ngày** kể từ lúc HR mời (`Interview.createdAt`). Quá hạn khi chưa bắt đầu → `interview:start` trả `INTERVIEW_EXPIRED`, `phase = "EXPIRED"`.
->   - **Hạn hoàn thành phiên (`sessionExpiresAt`):** **24 giờ** kể từ `Interview.startedAt`. Quá 24 giờ mà chưa trả lời hết → hệ thống tự kết thúc phiên (lưu `completedAt`, câu chưa trả lời để trống) và phát `interview.completed` để xử lý như bình thường (kiểm tra khi ứng viên `join`, khi HR mở kết quả và khi server khởi động).
+>   - **Hạn hoàn thành phiên (`sessionExpiresAt`):** **`INTERVIEW_SESSION_MINUTES` phút (mặc định 15)** kể từ `Interview.startedAt` (lưu sau khi AI sinh xong câu hỏi, tức lúc gửi câu đầu tiên). Hết giờ → còn **60 giây ân hạn** chỉ để nhận nốt câu đang hỏi (upload audio + `interview:answer`); câu đó được ghi rồi phiên kết thúc ngay, không gửi câu mới. Hết ân hạn mà chưa nộp → hệ thống tự kết thúc phiên (lưu `completedAt = sessionExpiresAt`, câu chưa trả lời để trống) và phát `interview.completed`. Server **quét mỗi 30 giây** (và khi khởi động, khi ứng viên `join`, khi HR mở kết quả) nên phiên bị bỏ dở vẫn được đóng đúng hạn; khi đóng, server đẩy `interview:state` mới cho mọi socket đang mở phiên.
 > - **Job bị đóng (`CLOSED`) sau khi đã mời:** ứng viên vẫn phỏng vấn bình thường; đóng job chỉ chặn nộp CV mới.
 > - **Ngoài phạm vi (không làm):** giới hạn thời gian đếm ngược mỗi câu, nhiều người cùng xem một phiên.
 
@@ -56,7 +56,7 @@ Tham gia phiên phỏng vấn (lần đầu và mỗi lần reconnect).
 }
 ```
 
-- Kiểm tra sở hữu, tự kết thúc phiên nếu đã quá hạn 24 giờ kể từ `startedAt`, và trả về `interview:state`.
+- Kiểm tra sở hữu, tự kết thúc phiên nếu đã quá thời lượng phiên + ân hạn kể từ `startedAt`, và trả về `interview:state`.
 
 ---
 
@@ -155,7 +155,9 @@ Gửi câu trả lời cho câu hỏi hiện tại (`turnId`).
 
 - **`phase`:** `NOT_STARTED` | `IN_PROGRESS` | `SUBMITTED` (đã nộp / đang nhận dạng / đang chấm / đã có kết quả) | `EXPIRED` (quá hạn mời 7 ngày khi chưa bắt đầu).
 - **`inviteExpiresAt`:** hạn tham gia (+7 ngày từ lúc HR mời).
-- **`sessionExpiresAt`:** hạn hoàn thành phiên (+24 giờ từ `startedAt`, `null` khi chưa bắt đầu).
+- **`sessionExpiresAt`:** hạn hoàn thành phiên (+`INTERVIEW_SESSION_MINUTES` phút từ `startedAt`, `null` khi chưa bắt đầu). FE đếm ngược tới mốc này; hết giờ thì tự gửi câu đang trả lời dở.
+- **`sessionDurationMinutes`:** thời lượng tối đa của phiên (phút) — FE hiện ở màn hình chuẩn bị và gợi ý thời gian mỗi câu (= thời lượng / số câu).
+- **`serverNow`:** giờ server khi gửi payload — FE tính độ lệch đồng hồ để đếm ngược theo giờ server.
 
 ### `interview:preparing`
 ```json
@@ -209,7 +211,7 @@ Gọi **trước** `interview:answer { source: "VOICE" }` cho câu đang hỏi.
 
 - Role `CANDIDATE`, header `Authorization: Bearer <access token>`.
 - `multipart/form-data`, field **`audio`**: 1 file `webm` (Chrome / Edge), `mp4` (Safari), `ogg` hoặc `wav`; tối đa **5MB** (~2 phút). BE kiểm tra cả MIME lẫn nội dung file.
-- Chỉ nhận khi phiên đang diễn ra (đã bắt đầu, chưa nộp, chưa quá 24 giờ) và `turnId` là **câu đang hỏi** (câu đầu tiên chưa trả lời).
+- Chỉ nhận khi phiên đang diễn ra (đã bắt đầu, chưa nộp, chưa quá thời lượng phiên + 60 giây ân hạn) và `turnId` là **câu đang hỏi** (câu đầu tiên chưa trả lời).
 - Ghi lại trước khi gửi → upload lại cùng `turnId`, file mới ghi đè file cũ.
 - **Không** nhận dạng giọng nói ở bước này; phản hồi ngay.
 
@@ -230,7 +232,7 @@ Sau đó gửi `interview:answer { turnId, source: "VOICE" }` (không cần gử
 | 404  | `INTERVIEW_NOT_FOUND` | Không tìm thấy phiên                                           | Về trang "Hồ sơ của tôi"                           |
 | 404  | `TURN_NOT_FOUND`      | `turnId` không thuộc phiên                                     | Gửi `interview:join` để lấy lại trạng thái         |
 | 409  | `INVALID_STATE`       | Phiên chưa bắt đầu hoặc đã nộp                                 | Gửi `interview:join`, dựng lại giao diện theo phase |
-| 409  | `INTERVIEW_EXPIRED`   | Quá 24 giờ kể từ khi bắt đầu (BE tự kết thúc phiên)            | Hiện màn Hoàn thành                                |
+| 409  | `INTERVIEW_EXPIRED`   | Quá thời lượng phiên + ân hạn (BE tự kết thúc phiên)           | Hiện màn Hoàn thành                                |
 | 409  | `TURN_NOT_CURRENT`    | `turnId` đã trả lời hoặc chưa tới                              | Gửi `interview:join` để lấy câu hiện tại           |
 | 422  | `AUDIO_UNSUPPORTED`   | Định dạng không hỗ trợ / nội dung không phải file ghi âm       | Gợi ý chuyển sang trả lời bằng chữ                 |
 | 422  | `AUDIO_TOO_LARGE`     | File > 5MB                                                     | Ghi ngắn lại                                       |
@@ -239,7 +241,7 @@ Sau đó gửi `interview:answer { turnId, source: "VOICE" }` (không cần gử
 
 Dùng cho màn **Hoàn thành** và nút **"Xem lại câu trả lời"** (W3-FE-01). Chỉ đọc, không có API sửa.
 
-- Role `CANDIDATE`, chỉ chủ phiên; chỉ khi phiên **đã nộp** (trả lời xong hoặc tự đóng do quá 24 giờ). Xem được cả khi đã có kết quả.
+- Role `CANDIDATE`, chỉ chủ phiên; chỉ khi phiên **đã nộp** (trả lời xong hoặc tự đóng do hết thời gian). Xem được cả khi đã có kết quả.
 - Khi hết phiên, BE tự chuyển các câu giọng nói thành chữ (mất khoảng vài giây mỗi câu).
 
 **200:**
@@ -275,4 +277,4 @@ Dùng cho màn **Hoàn thành** và nút **"Xem lại câu trả lời"** (W3-FE
 
 - **Tên sự kiện:** `interview.completed`
 - **Payload:** `{ interviewId, applicationId, jobId, candidateId, completedAt }`
-- Được phát khi ứng viên hoàn thành câu cuối hoặc khi phiên tự kết thúc do quá hạn 24 giờ.
+- Được phát khi ứng viên hoàn thành câu cuối hoặc khi trả lời câu cuối trong ân hạn sau khi hết giờ (phiên tự đóng khi hết ân hạn thì FE nhận `interview:state` với `phase: SUBMITTED`).

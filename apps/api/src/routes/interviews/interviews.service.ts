@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
   OnApplicationBootstrap,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AnswerSource, TurnTranscriptStatus } from '../../generated/prisma/client.js';
@@ -18,11 +19,15 @@ import {
   computeSessionExpiresAt,
   isInviteExpired,
   isSessionDeadlinePassed,
+  isSessionTimeUp,
 } from './interview-phase.util.js';
 import {
   INTERVIEW_AI_QUEUE_PRIORITY,
   INTERVIEW_COMPLETED_EVENT,
   INTERVIEW_ERROR_CODES,
+  INTERVIEW_SESSION_GRACE_MS,
+  INTERVIEW_SESSION_MINUTES,
+  INTERVIEW_SESSION_SWEEP_INTERVAL_MS,
   INTERVIEW_SESSION_TTL_MS,
   QUESTION_PLANNER,
   TRANSCRIPT_STATUS,
@@ -45,9 +50,11 @@ import type {
 } from './interviews.type.js';
 
 @Injectable()
-export class InterviewsService implements OnApplicationBootstrap {
+export class InterviewsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(InterviewsService.name);
   private readonly startingInterviews = new Set<string>();
+  private sweepTimer: NodeJS.Timeout | null = null;
+  private sweeping = false;
 
   constructor(
     private readonly interviewsRepo: InterviewsRepository,
@@ -59,16 +66,40 @@ export class InterviewsService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    await this.sweepExpiredSessions();
+    // Phiên ngắn (mặc định 15 phút): không chờ ai mở lại phiên mới đóng, quét định kỳ để
+    // phiên ứng viên bỏ dở vẫn được kết thúc và chấm đúng hạn.
+    this.sweepTimer = setInterval(() => {
+      void this.sweepExpiredSessions();
+    }, INTERVIEW_SESSION_SWEEP_INTERVAL_MS);
+    this.sweepTimer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.sweepTimer) {
+      clearInterval(this.sweepTimer);
+      this.sweepTimer = null;
+    }
+  }
+
+  private async sweepExpiredSessions(): Promise<void> {
+    if (this.sweeping) {
+      return;
+    }
+    this.sweeping = true;
     try {
       await this.autoCompleteExpiredSessions();
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      this.logger.error(`Lỗi khi quét các phiên phỏng vấn quá hạn 24 giờ: ${reason}`);
+      this.logger.error(`Lỗi khi quét các phiên phỏng vấn quá hạn: ${reason}`);
+    } finally {
+      this.sweeping = false;
     }
   }
 
+  /** Tự kết thúc các phiên đã quá hạn + ân hạn; completedAt = sessionExpiresAt. */
   async autoCompleteExpiredSessions(now = new Date()): Promise<number> {
-    const cutoff = new Date(now.getTime() - INTERVIEW_SESSION_TTL_MS);
+    const cutoff = new Date(now.getTime() - INTERVIEW_SESSION_TTL_MS - INTERVIEW_SESSION_GRACE_MS);
     const expired = await this.interviewsRepo.findExpiredInProgressSessions(cutoff);
     let completedCount = 0;
 
@@ -94,7 +125,9 @@ export class InterviewsService implements OnApplicationBootstrap {
     }
 
     if (completedCount > 0) {
-      this.logger.log(`Đã tự kết thúc ${completedCount} phiên phỏng vấn quá hạn 24 giờ`);
+      this.logger.log(
+        `Đã tự kết thúc ${completedCount} phiên phỏng vấn quá hạn ${INTERVIEW_SESSION_MINUTES} phút`,
+      );
     }
 
     return completedCount;
@@ -299,8 +332,12 @@ export class InterviewsService implements OnApplicationBootstrap {
       );
     }
 
-    const nextTurn =
-      session.turns.find((turn) => turn.answeredAt === null && turn.id !== currentTurn.id) ?? null;
+    // Hết giờ nhưng còn trong ân hạn: nhận nốt câu này rồi kết thúc phiên, các câu còn lại để trống.
+    const timeUp = isSessionTimeUp(session);
+    const nextTurn = timeUp
+      ? null
+      : (session.turns.find((turn) => turn.answeredAt === null && turn.id !== currentTurn.id) ??
+        null);
     const isFinalTurn = nextTurn === null;
     const answeredAt = new Date();
     const isVoice = payload.source === 'VOICE';
@@ -381,7 +418,9 @@ export class InterviewsService implements OnApplicationBootstrap {
     session.completedAt = completedAt;
 
     if (transitioned) {
-      this.logger.log(`Tự động kết thúc phiên phỏng vấn quá hạn 24 giờ: interview=${session.id}`);
+      this.logger.log(
+        `Tự động kết thúc phiên phỏng vấn quá hạn ${INTERVIEW_SESSION_MINUTES} phút: interview=${session.id}`,
+      );
       this.emitInterviewCompleted({
         interviewId: session.id,
         applicationId: session.applicationId,
@@ -481,6 +520,12 @@ export class InterviewsService implements OnApplicationBootstrap {
     return hasPendingVoiceStt ? TRANSCRIPT_STATUS.TRANSCRIBING : TRANSCRIPT_STATUS.READY;
   }
 
+  /** Trạng thái phiên để gateway đẩy cho các socket đang mở phiên (vd. khi server tự kết thúc phiên). */
+  async getSessionState(interviewId: string): Promise<InterviewStatePayload | null> {
+    const session = await this.interviewsRepo.findSessionById(interviewId);
+    return session ? this.buildStatePayload(session) : null;
+  }
+
   private buildStatePayload(session: InterviewSessionRecord): InterviewStatePayload {
     const now = new Date();
     const status = session.application.status as ApplicationStatus;
@@ -524,6 +569,8 @@ export class InterviewsService implements OnApplicationBootstrap {
       phase,
       inviteExpiresAt: inviteExpiresAt.toISOString(),
       sessionExpiresAt: sessionExpiresAt ? sessionExpiresAt.toISOString() : null,
+      sessionDurationMinutes: INTERVIEW_SESSION_MINUTES,
+      serverNow: now.toISOString(),
       expiresAt: inviteExpiresAt.toISOString(),
       isExpired: expired,
       recordingConsentAt: session.recordingConsentAt?.toISOString() ?? null,

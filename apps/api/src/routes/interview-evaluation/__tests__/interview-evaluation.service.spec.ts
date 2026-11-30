@@ -9,10 +9,10 @@ import {
 import type { ApplicationStateService } from '../../../shared/services/application-state.service.js';
 import type { StorageService } from '../../../shared/services/storage.service.js';
 import {
-  INTERVIEW_COMPLETED_EVENT,
-  INTERVIEW_PHASES,
+  INTERVIEW_SESSION_GRACE_MS,
   INTERVIEW_SESSION_TTL_MS,
-} from '../interview-evaluation.constant.js';
+} from '../../interviews/interviews.constant.js';
+import { INTERVIEW_COMPLETED_EVENT, INTERVIEW_PHASES } from '../interview-evaluation.constant.js';
 import {
   ApplicationNotFoundForInterviewException,
   InterviewForbiddenException,
@@ -229,8 +229,10 @@ describe('InterviewEvaluationService', () => {
       ).rejects.toBe(InterviewNotFoundException);
     });
 
-    it('tự kết thúc phiên quá hạn 24 giờ và phát interview.completed khi HR mở kết quả', async () => {
-      const startedAt = new Date(Date.now() - INTERVIEW_SESSION_TTL_MS - 60_000);
+    it('tự kết thúc phiên quá thời lượng + ân hạn và phát interview.completed khi HR mở kết quả', async () => {
+      const startedAt = new Date(
+        Date.now() - INTERVIEW_SESSION_TTL_MS - INTERVIEW_SESSION_GRACE_MS - 1000,
+      );
       const expectedCompletedAt = new Date(startedAt.getTime() + INTERVIEW_SESSION_TTL_MS);
       const stale = buildInterviewRecord(ApplicationStatus.INTERVIEWING);
       stale.startedAt = startedAt;

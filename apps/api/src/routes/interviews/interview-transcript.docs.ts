@@ -49,7 +49,7 @@ export const ApiGetCandidateTranscriptDoc = () =>
     ApiOperation({
       summary: 'Ứng viên xem lại câu hỏi và câu trả lời của mình sau khi nộp (chỉ đọc, W3-BE-02)',
       description: [
-        'Chỉ ứng viên sở hữu phiên, chỉ khi phiên đã nộp (trả lời xong hoặc tự đóng do quá 24 giờ). Xem được cả khi đã có kết quả.',
+        'Chỉ ứng viên sở hữu phiên, chỉ khi phiên đã nộp (trả lời xong hoặc tự đóng do hết thời gian). Xem được cả khi đã có kết quả.',
         '`status = PROCESSING`: còn câu giọng nói đang chuyển thành chữ → FE hiện "Đang chuyển câu trả lời thành chữ…" và gọi lại khoảng 5 giây/lần. `status = READY`: đã xong.',
         'Từng câu: `transcriptStatus` DONE → hiện `answerText`; NO_SPEECH → "Không nghe thấy lời nói" (gồm cả câu bỏ trống); FAILED → "Chưa nhận dạng được câu trả lời".',
         'Không trả điểm, nhận xét, đề xuất AI. Không có API sửa transcript.',

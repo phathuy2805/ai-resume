@@ -189,6 +189,67 @@ describe('VoiceAnswerRecorder', () => {
     expect('text' in onSubmitted.mock.calls[0][0]).toBe(false);
   });
 
+  it('hết giờ khi đang ghi âm thì tự dừng, rồi tự gửi bản ghi một lần', async () => {
+    recorderState = { ...recorderState, status: 'recording', elapsedMs: 30_000 };
+    const adapterSpy = vi.fn<AxiosAdapter>(async (config) => ({
+      data: { data: { audioKey: 'interviews/iv-99/turn-1.webm' } },
+      status: 201,
+      statusText: 'Created',
+      headers: new AxiosHeaders(),
+      config,
+    }));
+    apiClient.defaults.adapter = adapterSpy;
+    const onSubmitted = vi.fn<VoiceAnswerRecorderProps['onAnswerSubmitted']>(() => true);
+    const props: VoiceAnswerRecorderProps = {
+      interviewId: 'iv-99',
+      turnId: 'turn-1',
+      onAnswerSubmitted: onSubmitted,
+      onSwitchToText: vi.fn(),
+    };
+
+    const { rerender } = render(<VoiceAnswerRecorder {...props} />);
+    expect(mockStopRecording).not.toHaveBeenCalled();
+
+    rerender(<VoiceAnswerRecorder {...props} timeUp />);
+    expect(mockStopRecording).toHaveBeenCalledTimes(1);
+    expect(adapterSpy).not.toHaveBeenCalled();
+
+    // Recorder dừng xong → có blob hợp lệ → tự gửi.
+    recorderState = {
+      ...recorderState,
+      status: 'stopped',
+      durationMs: 30_000,
+      audioBlob: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm;codecs=opus' }),
+      audioUrl: 'blob:valid-2',
+      canReRecord: true,
+      canSubmit: true,
+    };
+    rerender(<VoiceAnswerRecorder {...props} timeUp />);
+
+    await waitFor(() => {
+      expect(onSubmitted).toHaveBeenCalledTimes(1);
+    });
+    expect(adapterSpy).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole('button', { name: /Ghi âm lại/ }).hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('hết giờ khi chưa ghi âm thì khóa nút bắt đầu ghi âm', () => {
+    render(
+      <VoiceAnswerRecorder
+        interviewId="iv-99"
+        turnId="turn-1"
+        onAnswerSubmitted={vi.fn()}
+        onSwitchToText={vi.fn()}
+        timeUp
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: /Bắt đầu ghi âm/ }).hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
   it('lỗi 2 lần liên tiếp gợi ý chuyển sang chữ; lỗi 429 gợi ý ngay; 409 TURN_NOT_CURRENT đồng bộ lại state', async () => {
     const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/mp4' });
     recorderState = {

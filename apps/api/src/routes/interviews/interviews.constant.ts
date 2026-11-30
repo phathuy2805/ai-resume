@@ -1,3 +1,5 @@
+import envConfig from '../../shared/config/env.config.js';
+
 export const INTERVIEW_NAMESPACE = '/interview';
 
 export const INTERVIEW_EVENTS = {
@@ -55,8 +57,16 @@ export type TranscriptStatus = (typeof TRANSCRIPT_STATUS)[keyof typeof TRANSCRIP
 
 export const INTERVIEW_INVITE_TTL_DAYS = 7;
 export const INTERVIEW_INVITE_TTL_MS = INTERVIEW_INVITE_TTL_DAYS * 24 * 60 * 60 * 1000;
-export const INTERVIEW_SESSION_TTL_HOURS = 24;
-export const INTERVIEW_SESSION_TTL_MS = INTERVIEW_SESSION_TTL_HOURS * 60 * 60 * 1000;
+/** Thời lượng một phiên (INTERVIEW_SESSION_MINUTES, mặc định 15 phút) tính từ startedAt. */
+export const INTERVIEW_SESSION_MINUTES = envConfig.INTERVIEW_SESSION_MINUTES;
+export const INTERVIEW_SESSION_TTL_MS = INTERVIEW_SESSION_MINUTES * 60 * 1000;
+/**
+ * Ân hạn sau khi hết giờ: vẫn nhận câu trả lời (upload audio + interview:answer) cho câu đang hỏi,
+ * để câu gửi ở giây cuối không bị mất. Hết ân hạn mới tự kết thúc phiên.
+ */
+export const INTERVIEW_SESSION_GRACE_MS = 60 * 1000;
+/** Chu kỳ quét tự kết thúc các phiên đã quá hạn (kể cả khi ứng viên đã đóng tab). */
+export const INTERVIEW_SESSION_SWEEP_INTERVAL_MS = 30 * 1000;
 
 /** Field multipart chứa file ghi âm của API upload audio (W3-BE-02). */
 export const INTERVIEW_AUDIO_FIELD = 'audio';

@@ -14,6 +14,7 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AudioLevelBar } from '@/components/interview/AudioLevelBar';
+import SessionCountdown from '@/components/interview/SessionCountdown';
 import VoiceAnswerRecorder from '@/components/interview/VoiceAnswerRecorder';
 import { useInterviewTranscript } from '@/hooks/useInterviewTranscript';
 import { useInterviewSocket } from '@/hooks/useInterviewSocket';
@@ -36,6 +37,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 type PreparationStep = 1 | 2;
 type AnswerMode = 'VOICE' | 'TEXT';
+
+/** Dự phòng khi server cũ chưa trả sessionDurationMinutes. */
+const DEFAULT_SESSION_MINUTES = 15;
+
+/** Gợi ý thời gian mỗi câu = thời lượng phiên / số câu (làm tròn xuống, tối thiểu 1 phút). */
+function minutesPerQuestion(sessionMinutes: number, questionCount: number): number {
+  return Math.max(1, Math.floor(sessionMinutes / Math.max(1, questionCount)));
+}
 
 function formatDeadline(value: string | null | undefined): string {
   if (!value) return 'Chưa xác định';
@@ -74,6 +83,7 @@ export default function InterviewRoomPage() {
     isReconnecting,
     isPreparing,
     isSubmitting,
+    clockOffsetMs,
     requestState,
     startInterview,
     submitTextAnswer,
@@ -93,8 +103,10 @@ export default function InterviewRoomPage() {
   const [micVolume, setMicVolume] = useState(0);
   const [micReady, setMicReady] = useState(false);
   const [isVoiceRecording, setIsVoiceRecording] = useState(false);
+  const [timeUp, setTimeUp] = useState(false);
 
   const lastSpokenTurnKeyRef = useRef<string | null>(null);
+  const autoSubmittedTextTurnRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (step !== 2) return;
@@ -177,6 +189,31 @@ export default function InterviewRoomPage() {
       speak(state.currentQuestion.text);
     }
   }, [state?.phase, state?.currentQuestion, hasVietnameseVoice, speak]);
+
+  const handleTimeUp = useCallback(() => {
+    setTimeUp(true);
+    stopSpeak();
+    requestState();
+  }, [requestState, stopSpeak]);
+
+  // Hết giờ khi đang trả lời bằng chữ: tự gửi phần đã gõ (server còn nhận trong ân hạn).
+  const currentTurnId = state?.currentQuestion?.turnId;
+  useEffect(() => {
+    if (!timeUp || answerMode !== 'TEXT' || !currentTurnId || isSubmitting || !isConnected) return;
+    if (autoSubmittedTextTurnRef.current === currentTurnId) return;
+    const trimmed = answer.trim();
+    if (!trimmed) return;
+    autoSubmittedTextTurnRef.current = currentTurnId;
+    submitTextAnswer(trimmed.slice(0, 3000));
+  }, [timeUp, answerMode, currentTurnId, isSubmitting, isConnected, answer, submitTextAnswer]);
+
+  // Hết giờ mà phiên chưa đóng (chưa có câu nào để gửi): hỏi lại trạng thái tới khi server
+  // tự kết thúc phiên sau ân hạn (server cũng chủ động đẩy trạng thái khi đóng phiên).
+  useEffect(() => {
+    if (!timeUp || state?.phase !== 'IN_PROGRESS' || !isConnected) return;
+    const intervalId = window.setInterval(requestState, 10_000);
+    return () => window.clearInterval(intervalId);
+  }, [timeUp, state?.phase, isConnected, requestState]);
 
   // Dọn dẹp âm thanh khi unmount
   useEffect(() => {
@@ -298,6 +335,11 @@ export default function InterviewRoomPage() {
   const title = jobQuery.data?.title ?? application?.job.title ?? 'Phỏng vấn sơ loại';
   const questionCount = jobQuery.data?.interviewQuestionCount ?? state.totalQuestions;
   const currentQuestion = state.currentQuestion;
+  const sessionMinutes = state.sessionDurationMinutes ?? DEFAULT_SESSION_MINUTES;
+  const perQuestionMinutes = minutesPerQuestion(
+    sessionMinutes,
+    state.totalQuestions || questionCount,
+  );
 
   if (state.phase === 'SUBMITTED') {
     const transcriptReady = transcriptQuery.data?.status === 'READY';
@@ -389,14 +431,38 @@ export default function InterviewRoomPage() {
                 {title}
               </h1>
             </div>
-            <div className="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span>
-                Câu {currentQuestion?.order ?? state.answeredTurns.length + 1}/
-                {state.totalQuestions || questionCount}
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {state.sessionExpiresAt && (
+                <SessionCountdown
+                  expiresAt={state.sessionExpiresAt}
+                  clockOffsetMs={clockOffsetMs}
+                  onExpire={handleTimeUp}
+                />
+              )}
+              <div className="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                <Sparkles className="h-3.5 w-3.5 text-primary" />
+                <span>
+                  Câu {currentQuestion?.order ?? state.answeredTurns.length + 1}/
+                  {state.totalQuestions || questionCount}
+                </span>
+              </div>
             </div>
           </header>
+
+          {timeUp ? (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+            >
+              Đã hết thời gian làm bài. Câu trả lời đang dở (nếu có) được gửi tự động; các câu còn
+              lại sẽ để trống. Hệ thống đang kết thúc phiên…
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Gợi ý: nên dành khoảng {perQuestionMinutes} phút cho mỗi câu để kịp trả lời hết trong{' '}
+              {sessionMinutes} phút.
+            </p>
+          )}
 
           {isPreparing || !currentQuestion ? (
             <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
@@ -463,6 +529,7 @@ export default function InterviewRoomPage() {
                       if (recording) stopSpeak();
                     }}
                     onSyncState={() => requestState()}
+                    timeUp={timeUp}
                   />
                 </div>
               ) : (
@@ -489,7 +556,7 @@ export default function InterviewRoomPage() {
                     id="interview-answer"
                     value={answer}
                     maxLength={3000}
-                    disabled={isSubmitting || !isConnected}
+                    disabled={isSubmitting || !isConnected || timeUp}
                     placeholder="Nhập câu trả lời của bạn…"
                     onChange={(event) => setAnswer(event.target.value)}
                     onPaste={(event) => {
@@ -508,7 +575,8 @@ export default function InterviewRoomPage() {
                       answer.length > 3000 ||
                       isSubmitting ||
                       isPreparing ||
-                      !isConnected
+                      !isConnected ||
+                      timeUp
                     }
                     onClick={handleSubmitAnswer}
                   >
@@ -552,8 +620,8 @@ export default function InterviewRoomPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <InfoTile label="Số lượng câu hỏi" value={`${questionCount} câu hỏi`} />
               <InfoTile
-                label="Thời lượng dự kiến"
-                value={`${Math.max(3, questionCount * 2)}–${Math.max(5, questionCount * 3)} phút`}
+                label="Thời lượng tối đa"
+                value={`${sessionMinutes} phút (nên dành khoảng ${perQuestionMinutes} phút mỗi câu)`}
               />
               <InfoTile
                 label="Hình thức trả lời"
@@ -563,11 +631,15 @@ export default function InterviewRoomPage() {
                 label="Hạn tham gia (7 ngày từ khi mời)"
                 value={formatDeadline(state.inviteExpiresAt)}
               />
-              <InfoTile label="Hạn hoàn thành" value="Trong vòng 24 giờ kể từ khi bắt đầu" />
+              <InfoTile
+                label="Cách tính giờ"
+                value="Tính từ câu hỏi đầu tiên; mất kết nối đồng hồ vẫn chạy"
+              />
             </div>
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-medium leading-relaxed text-amber-900">
               Mỗi hồ sơ chỉ phỏng vấn 1 lần; mỗi câu được nghe lại và ghi âm lại tối đa 3 lần trước
-              khi gửi.
+              khi gửi. Hết {sessionMinutes} phút, câu đang trả lời dở được gửi tự động và các câu
+              còn lại để trống.
             </p>
             <Button className="w-full sm:w-auto" onClick={() => setStep(2)}>
               Tiếp tục

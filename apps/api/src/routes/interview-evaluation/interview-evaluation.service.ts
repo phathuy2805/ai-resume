@@ -11,6 +11,10 @@ import { RubricWeightsSchema } from '../../shared/models/job.model.js';
 import { ApplicationStateService } from '../../shared/services/application-state.service.js';
 import { StorageService } from '../../shared/services/storage.service.js';
 import {
+  computeSessionExpiresAt,
+  isSessionDeadlinePassed,
+} from '../interviews/interview-phase.util.js';
+import {
   buildApprovedCvFeedback,
   resolveCvFeedbackScreening,
 } from '../applications/cv-feedback.util.js';
@@ -18,7 +22,6 @@ import {
   DEFAULT_INTERVIEW_DEADLINE_DAYS,
   INTERVIEW_COMPLETED_EVENT,
   INTERVIEW_PHASES,
-  INTERVIEW_SESSION_TTL_MS,
   type InterviewPhase,
 } from './interview-evaluation.constant.js';
 import {
@@ -89,15 +92,9 @@ export class InterviewEvaluationService {
     }
 
     const inviteExpiresAt = this.resolveExpiresAt(interview);
-    const sessionExpiresAt = interview.startedAt
-      ? new Date(interview.startedAt.getTime() + INTERVIEW_SESSION_TTL_MS)
-      : null;
+    const sessionExpiresAt = computeSessionExpiresAt(interview);
 
-    if (
-      sessionExpiresAt &&
-      !interview.completedAt &&
-      Date.now() >= sessionExpiresAt.getTime()
-    ) {
+    if (sessionExpiresAt && isSessionDeadlinePassed(interview)) {
       const transitioned = await this.repo.autoCompleteExpiredSession(
         interview.id,
         sessionExpiresAt,

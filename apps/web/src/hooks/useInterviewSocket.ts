@@ -43,6 +43,10 @@ export interface InterviewState {
   phase: InterviewPhase;
   inviteExpiresAt: string;
   sessionExpiresAt: string | null;
+  /** Thời lượng tối đa của phiên (phút), server cấu hình bằng INTERVIEW_SESSION_MINUTES. */
+  sessionDurationMinutes?: number;
+  /** Giờ server khi gửi trạng thái — dùng tính độ lệch đồng hồ cho đếm ngược. */
+  serverNow?: string;
   expiresAt: string | null;
   isExpired: boolean;
   recordingConsentAt: string | null;
@@ -77,6 +81,8 @@ export function useInterviewSocket({ interviewId, onAuthInvalid }: InterviewSock
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [isPreparing, setIsPreparing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Giờ server − giờ máy ứng viên; cộng vào Date.now() để đếm ngược theo giờ server.
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
 
   const updateState = useCallback((next: InterviewState | null) => {
     stateRef.current = next;
@@ -156,6 +162,8 @@ export function useInterviewSocket({ interviewId, onAuthInvalid }: InterviewSock
 
     socket.on('interview:state', (next: InterviewState) => {
       if (!active || next.interviewId !== interviewId) return;
+      const serverNow = next.serverNow ? Date.parse(next.serverNow) : Number.NaN;
+      if (!Number.isNaN(serverNow)) setClockOffsetMs(serverNow - Date.now());
       updateState(next);
       setIsPreparing(false);
       setIsSubmitting(false);
@@ -331,6 +339,7 @@ export function useInterviewSocket({ interviewId, onAuthInvalid }: InterviewSock
     isReconnecting,
     isPreparing,
     isSubmitting,
+    clockOffsetMs,
     requestState,
     startInterview,
     submitTextAnswer,

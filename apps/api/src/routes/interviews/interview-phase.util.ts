@@ -2,6 +2,7 @@ import { ApplicationStatus } from '../../shared/constants/application-status.enu
 import {
   INTERVIEW_INVITE_TTL_MS,
   INTERVIEW_PHASES,
+  INTERVIEW_SESSION_GRACE_MS,
   INTERVIEW_SESSION_TTL_MS,
   type InterviewPhase,
 } from './interviews.constant.js';
@@ -45,6 +46,19 @@ export function isInviteExpired(interview: InterviewTimingFields, now = new Date
   return now.getTime() >= computeInviteExpiresAt(interview).getTime();
 }
 
+/**
+ * Đã hết giờ làm bài (qua sessionExpiresAt) nhưng có thể còn trong ân hạn.
+ * Trong ân hạn chỉ nhận nốt câu đang hỏi rồi kết thúc phiên, không gửi câu mới.
+ */
+export function isSessionTimeUp(interview: InterviewTimingFields, now = new Date()): boolean {
+  const sessionExpiresAt = computeSessionExpiresAt(interview);
+  if (!sessionExpiresAt || interview.completedAt) {
+    return false;
+  }
+  return now.getTime() >= sessionExpiresAt.getTime();
+}
+
+/** Đã hết cả ân hạn (sessionExpiresAt + INTERVIEW_SESSION_GRACE_MS): phiên phải tự kết thúc. */
 export function isSessionDeadlinePassed(
   interview: InterviewTimingFields,
   now = new Date(),
@@ -53,7 +67,7 @@ export function isSessionDeadlinePassed(
   if (!sessionExpiresAt || interview.completedAt) {
     return false;
   }
-  return now.getTime() >= sessionExpiresAt.getTime();
+  return now.getTime() >= sessionExpiresAt.getTime() + INTERVIEW_SESSION_GRACE_MS;
 }
 
 export function computeInterviewPhase(

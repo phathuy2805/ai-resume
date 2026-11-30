@@ -7,7 +7,11 @@ import {
   InterviewNotSubmittedException,
 } from '../interview-transcript.error.js';
 import { InterviewTranscriptService } from '../interview-transcript.service.js';
-import { INTERVIEW_ERROR_CODES, INTERVIEW_SESSION_TTL_MS } from '../interviews.constant.js';
+import {
+  INTERVIEW_ERROR_CODES,
+  INTERVIEW_SESSION_GRACE_MS,
+  INTERVIEW_SESSION_TTL_MS,
+} from '../interviews.constant.js';
 import type { InterviewSessionRecord, InterviewsRepository } from '../interviews.repository.js';
 import type { InterviewsService } from '../interviews.service.js';
 
@@ -104,9 +108,9 @@ describe('InterviewTranscriptService.getCandidateTranscript', () => {
     await expect(get()).rejects.toBe(InterviewNotSubmittedException);
   });
 
-  it('quá 24 giờ mà chưa đóng → tự đóng phiên rồi trả transcript', async () => {
+  it('quá thời lượng phiên + ân hạn mà chưa đóng → tự đóng phiên rồi trả transcript', async () => {
     const expired = makeSession([makeTurn(1)], {
-      startedAt: new Date(Date.now() - INTERVIEW_SESSION_TTL_MS - 1000),
+      startedAt: new Date(Date.now() - INTERVIEW_SESSION_TTL_MS - INTERVIEW_SESSION_GRACE_MS - 1000),
       completedAt: null,
     });
     const closed = makeSession([makeTurn(1)], { completedAt: new Date() });

@@ -142,7 +142,7 @@ describe('InterviewTranscriptionService.transcribeSession', () => {
     expect(result.failedTurnIds).toEqual([]);
   });
 
-  it('câu chưa trả lời (phiên tự đóng 24 giờ) hoặc không có file → NO_SPEECH, không gọi AI', async () => {
+  it('câu chưa trả lời (phiên tự đóng khi hết thời gian) hoặc không có file → NO_SPEECH, không gọi AI', async () => {
     turns = [
       voiceTurn('t1', { answeredAt: null, transcriptStatus: null }),
       voiceTurn('t2', { audioS3Key: null }),

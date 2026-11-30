@@ -346,6 +346,33 @@ describe('InterviewGateway (Socket.IO integration with global guards & filter)',
     expect(errPayload.code).toBe(INTERVIEW_ERROR_CODES.FORBIDDEN);
   });
 
+  it('pushes fresh state to every socket in the interview room when interview.completed fires', async () => {
+    const tokenA = await tokenService.signAccessToken({
+      sub: CANDIDATE_A,
+      email: 'a@hireflow.vn',
+      role: Role.CANDIDATE,
+    });
+    const socket = connectClient(tokenA);
+    await waitForEvent(socket, 'connect');
+
+    const joinedPromise = waitForEvent<InterviewStatePayload>(socket, INTERVIEW_EVENTS.STATE);
+    socket.emit(INTERVIEW_EVENTS.JOIN, { interviewId: INTERVIEW_ID });
+    await joinedPromise;
+
+    const pushedPromise = waitForEvent<InterviewStatePayload>(socket, INTERVIEW_EVENTS.STATE);
+    eventEmitter.emit(INTERVIEW_COMPLETED_EVENT, {
+      interviewId: INTERVIEW_ID,
+      applicationId: APP_ID,
+      jobId: JOB_ID,
+      candidateId: CANDIDATE_A,
+      completedAt: new Date(),
+    });
+    const pushed = await pushedPromise;
+
+    expect(pushed.interviewId).toBe(INTERVIEW_ID);
+    expect(typeof pushed.serverNow).toBe('string');
+  });
+
   it('runs full flow: join -> start -> VOICE error without audio -> VOICE with audio -> duplicate -> reconnect -> TEXT clears audio -> completed', async () => {
     const completedEvents: InterviewCompletedEventPayload[] = [];
     const listener = (payload: InterviewCompletedEventPayload) => {

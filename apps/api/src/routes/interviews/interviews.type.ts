@@ -32,6 +32,10 @@ export interface InterviewStatePayload {
   phase: InterviewPhase;
   inviteExpiresAt: string;
   sessionExpiresAt: string | null;
+  /** Thời lượng tối đa của phiên (phút) — FE hiện ở màn hình chuẩn bị và gợi ý thời gian mỗi câu. */
+  sessionDurationMinutes: number;
+  /** Giờ server lúc dựng payload — FE tính độ lệch đồng hồ cho đếm ngược. */
+  serverNow: string;
   expiresAt: string | null;
   isExpired: boolean;
   recordingConsentAt: string | null;

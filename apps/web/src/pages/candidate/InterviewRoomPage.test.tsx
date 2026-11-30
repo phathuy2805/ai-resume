@@ -1,4 +1,4 @@
-import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import InterviewRoomPage from './InterviewRoomPage';
@@ -124,7 +124,8 @@ describe('InterviewRoomPage', () => {
     renderPage();
     expect(screen.getByText('Backend Engineer')).toBeDefined();
     expect(screen.getByText('Hạn tham gia (7 ngày từ khi mời)')).toBeDefined();
-    expect(screen.getByText('Trong vòng 24 giờ kể từ khi bắt đầu')).toBeDefined();
+    expect(screen.getByText('15 phút (nên dành khoảng 7 phút mỗi câu)')).toBeDefined();
+    expect(screen.getByText('Tính từ câu hỏi đầu tiên; mất kết nối đồng hồ vẫn chạy')).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
     expect(screen.getByLabelText(/Tôi đồng ý cho AI/)).toBeDefined();
@@ -147,6 +148,7 @@ describe('InterviewRoomPage', () => {
       submitTextAnswer,
     };
     renderPage();
+    expect(screen.queryByRole('timer')).toBeNull();
     const textarea = screen.getByLabelText('Câu trả lời của bạn');
     const pasteEvent = createEvent.paste(textarea, {
       clipboardData: { getData: () => 'pasted' },
@@ -156,6 +158,66 @@ describe('InterviewRoomPage', () => {
     fireEvent.change(textarea, { target: { value: 'Tôi đã xây dựng dịch vụ.' } });
     fireEvent.click(screen.getByRole('button', { name: /Gửi câu trả lời/ }));
     expect(submitTextAnswer).toHaveBeenCalledWith('Tôi đã xây dựng dịch vụ.');
+  });
+
+  it('hiện đồng hồ đếm ngược tới hạn hoàn thành phiên khi đang phỏng vấn', () => {
+    pageMocks.socketResult = {
+      ...pageMocks.socketResult,
+      state: makeState('IN_PROGRESS', {
+        sessionExpiresAt: new Date(Date.now() + 3 * 3600 * 1000).toISOString(),
+        currentQuestion: { turnId: 'turn-1', order: 1, total: 2, text: 'Mô tả một dự án.' },
+      }),
+    };
+    renderPage();
+    expect(screen.getByRole('timer').textContent).toMatch(/Còn lại\s*0[23]:\d{2}:\d{2}/);
+  });
+
+  it('gợi ý thời gian mỗi câu theo thời lượng phiên và số câu', () => {
+    pageMocks.socketResult = {
+      ...pageMocks.socketResult,
+      state: makeState('IN_PROGRESS', {
+        sessionDurationMinutes: 15,
+        totalQuestions: 5,
+        sessionExpiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        currentQuestion: { turnId: 'turn-1', order: 1, total: 5, text: 'Mô tả một dự án.' },
+      }),
+    };
+    renderPage();
+    expect(screen.getByText(/nên dành khoảng 3 phút cho mỗi câu/)).toBeTruthy();
+  });
+
+  it('hết giờ khi đang gõ chữ thì tự gửi phần đã gõ và khóa ô nhập', () => {
+    vi.useFakeTimers();
+    try {
+      const submitTextAnswer = vi.fn(() => true);
+      const requestState = vi.fn();
+      pageMocks.socketResult = {
+        ...pageMocks.socketResult,
+        state: makeState('IN_PROGRESS', {
+          sessionDurationMinutes: 15,
+          sessionExpiresAt: new Date(Date.now() + 2000).toISOString(),
+          currentQuestion: { turnId: 'turn-1', order: 1, total: 2, text: 'Mô tả một dự án.' },
+        }),
+        submitTextAnswer,
+        requestState,
+      };
+      renderPage();
+      const textarea = screen.getByLabelText('Câu trả lời của bạn');
+      fireEvent.change(textarea, { target: { value: 'Câu trả lời còn dở' } });
+      expect(submitTextAnswer).not.toHaveBeenCalled();
+
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+
+      expect(submitTextAnswer).toHaveBeenCalledTimes(1);
+      expect(submitTextAnswer).toHaveBeenCalledWith('Câu trả lời còn dở');
+      expect(requestState).toHaveBeenCalled();
+      expect(screen.getByText(/Đã hết thời gian làm bài/)).toBeTruthy();
+      expect(screen.getByLabelText('Câu trả lời của bạn').hasAttribute('disabled')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('tự đọc câu hỏi vi-VN, hỗ trợ chế độ giọng nói, và chuyển qua lại với chữ trong cùng một phiên', () => {

@@ -1,6 +1,6 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnswerSource, TurnTranscriptStatus } from '../../../generated/prisma/client.js';
 import { AiQueueService } from '../../../shared/ai/ai-queue.service.js';
 import { ApplicationStatus } from '../../../shared/constants/application-status.enum.js';
@@ -11,6 +11,9 @@ import {
   INTERVIEW_ERROR_CODES,
   INTERVIEW_INVITE_TTL_MS,
   INTERVIEW_PHASES,
+  INTERVIEW_SESSION_GRACE_MS,
+  INTERVIEW_SESSION_MINUTES,
+  INTERVIEW_SESSION_SWEEP_INTERVAL_MS,
   INTERVIEW_SESSION_TTL_MS,
   TRANSCRIPT_STATUS,
 } from '../interviews.constant.js';
@@ -132,6 +135,11 @@ describe('InterviewsService', () => {
       eventEmitter as unknown as EventEmitter2,
       questionPlanner as unknown as QuestionPlanner,
     );
+  });
+
+  afterEach(() => {
+    service.onModuleDestroy();
+    vi.useRealTimers();
   });
 
   describe('assertInterviewOwner & assertInterviewOwnerForHttp', () => {
@@ -258,8 +266,10 @@ describe('InterviewsService', () => {
       expect(state.currentQuestion).toBeNull();
     });
 
-    it('auto-completes session and emits interview.completed when startedAt > 24 hours ago', async () => {
-      const startedAt = new Date(Date.now() - INTERVIEW_SESSION_TTL_MS - 60_000);
+    it('auto-completes session and emits interview.completed when session time + grace has passed', async () => {
+      const startedAt = new Date(
+        Date.now() - INTERVIEW_SESSION_TTL_MS - INTERVIEW_SESSION_GRACE_MS - 1000,
+      );
       const expectedCompletedAt = new Date(startedAt.getTime() + INTERVIEW_SESSION_TTL_MS);
 
       repo.findSessionById.mockResolvedValueOnce(
@@ -307,6 +317,55 @@ describe('InterviewsService', () => {
       expect(state.currentQuestion).toBeNull();
     });
 
+    it('keeps the session IN_PROGRESS with the current question during the grace period', async () => {
+      const startedAt = new Date(Date.now() - INTERVIEW_SESSION_TTL_MS - 10_000);
+      repo.findSessionById.mockResolvedValueOnce(
+        makeSession({
+          startedAt,
+          application: {
+            ...makeSession().application,
+            status: ApplicationStatus.INTERVIEWING,
+          },
+          turns: [
+            {
+              id: TURN_1_ID,
+              orderIndex: 1,
+              question: 'Câu 1',
+              questionType: 'EXPERIENCE',
+              targetSkill: 'NodeJS',
+              answerText: null,
+              source: AnswerSource.VOICE,
+              transcriptStatus: null,
+              transcriptEdited: false,
+              audioS3Key: null,
+              askedAt: startedAt,
+              answeredAt: null,
+            },
+          ],
+        }),
+      );
+
+      const state = await service.joinInterview(INTERVIEW_ID, CANDIDATE_A);
+
+      expect(repo.autoCompleteExpiredSession).not.toHaveBeenCalled();
+      expect(state.phase).toBe(INTERVIEW_PHASES.IN_PROGRESS);
+      expect(state.currentQuestion?.turnId).toBe(TURN_1_ID);
+      expect(state.sessionExpiresAt).toBe(
+        new Date(startedAt.getTime() + INTERVIEW_SESSION_TTL_MS).toISOString(),
+      );
+    });
+
+    it('returns sessionDurationMinutes and serverNow for the client countdown', async () => {
+      repo.findSessionById.mockResolvedValueOnce(makeSession());
+      const before = Date.now();
+
+      const state = await service.joinInterview(INTERVIEW_ID, CANDIDATE_A);
+
+      expect(state.sessionDurationMinutes).toBe(INTERVIEW_SESSION_MINUTES);
+      expect(Date.parse(state.serverNow)).toBeGreaterThanOrEqual(before);
+      expect(Date.parse(state.serverNow)).toBeLessThanOrEqual(Date.now());
+    });
+
     it('returns DELAYED and processingDelayed=true without leaking evaluationError details', async () => {
       const completedAt = new Date();
       repo.findSessionById.mockResolvedValueOnce(
@@ -347,8 +406,10 @@ describe('InterviewsService', () => {
   });
 
   describe('onApplicationBootstrap / autoCompleteExpiredSessions', () => {
-    it('auto-completes all in-progress sessions older than 24h and emits interview.completed', async () => {
-      const startedAt = new Date(Date.now() - INTERVIEW_SESSION_TTL_MS - 300_000);
+    it('auto-completes all sessions past time + grace and emits interview.completed', async () => {
+      const startedAt = new Date(
+        Date.now() - INTERVIEW_SESSION_TTL_MS - INTERVIEW_SESSION_GRACE_MS - 1000,
+      );
       repo.findExpiredInProgressSessions.mockResolvedValueOnce([
         {
           id: INTERVIEW_ID,
@@ -363,6 +424,10 @@ describe('InterviewsService', () => {
 
       await service.onApplicationBootstrap();
 
+      const cutoff = repo.findExpiredInProgressSessions.mock.calls[0][0] as Date;
+      expect(Date.now() - cutoff.getTime()).toBeGreaterThanOrEqual(
+        INTERVIEW_SESSION_TTL_MS + INTERVIEW_SESSION_GRACE_MS,
+      );
       expect(repo.autoCompleteExpiredSession).toHaveBeenCalledWith(
         INTERVIEW_ID,
         new Date(startedAt.getTime() + INTERVIEW_SESSION_TTL_MS),
@@ -374,6 +439,21 @@ describe('InterviewsService', () => {
           applicationId: APP_ID,
         }),
       );
+    });
+  });
+
+  describe('periodic sweep', () => {
+    it('re-runs the expiry sweep on an interval and stops on module destroy', async () => {
+      vi.useFakeTimers();
+      await service.onApplicationBootstrap();
+      expect(repo.findExpiredInProgressSessions).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(INTERVIEW_SESSION_SWEEP_INTERVAL_MS);
+      expect(repo.findExpiredInProgressSessions).toHaveBeenCalledTimes(2);
+
+      service.onModuleDestroy();
+      await vi.advanceTimersByTimeAsync(INTERVIEW_SESSION_SWEEP_INTERVAL_MS * 3);
+      expect(repo.findExpiredInProgressSessions).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -684,6 +764,50 @@ describe('InterviewsService', () => {
         candidateId: CANDIDATE_A,
         completedAt,
       });
+    });
+
+    it('accepts the current answer during the grace period and completes the session', async () => {
+      const session = makeInterviewingSession();
+      session.startedAt = new Date(Date.now() - INTERVIEW_SESSION_TTL_MS - 10_000);
+      const completedAt = new Date();
+      repo.findSessionById.mockResolvedValueOnce(session);
+      repo.recordTurnAnswer.mockResolvedValueOnce({ recorded: true, completedAt });
+
+      const res = await service.submitAnswer(INTERVIEW_ID, CANDIDATE_A, {
+        turnId: TURN_1_ID,
+        source: 'VOICE',
+      });
+
+      expect(repo.autoCompleteExpiredSession).not.toHaveBeenCalled();
+      expect(repo.recordTurnAnswer).toHaveBeenCalledWith(
+        expect.objectContaining({ turnId: TURN_1_ID, nextTurnId: null, isFinalTurn: true }),
+      );
+      expect(res.kind).toBe('COMPLETED');
+      expect(eventEmitter.emit).toHaveBeenCalledWith(
+        INTERVIEW_COMPLETED_EVENT,
+        expect.objectContaining({ interviewId: INTERVIEW_ID, completedAt }),
+      );
+    });
+
+    it('rejects answers after the grace period by auto-completing the session', async () => {
+      const session = makeInterviewingSession();
+      const startedAt = new Date(
+        Date.now() - INTERVIEW_SESSION_TTL_MS - INTERVIEW_SESSION_GRACE_MS - 1000,
+      );
+      session.startedAt = startedAt;
+      repo.findSessionById.mockResolvedValueOnce(session);
+
+      const res = await service.submitAnswer(INTERVIEW_ID, CANDIDATE_A, {
+        turnId: TURN_1_ID,
+        source: 'VOICE',
+      });
+
+      expect(repo.recordTurnAnswer).not.toHaveBeenCalled();
+      expect(repo.autoCompleteExpiredSession).toHaveBeenCalledWith(
+        INTERVIEW_ID,
+        new Date(startedAt.getTime() + INTERVIEW_SESSION_TTL_MS),
+      );
+      expect(res.kind).toBe('COMPLETED');
     });
 
     it('returns READY transcriptStatus immediately when all answers are TEXT', async () => {
