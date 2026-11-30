@@ -1,7 +1,7 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { safeCandidateReturnTo } from '@/lib/loginRedirect';
 import { roleHome, useAuth } from '@/providers/auth-context';
 import type { Role } from '@/types/auth';
-import { safeCandidateReturnTo } from '@/lib/loginRedirect';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 
 export function ProtectedRoute({ allowedRoles }: { allowedRoles: readonly Role[] }) {
   const { user } = useAuth();

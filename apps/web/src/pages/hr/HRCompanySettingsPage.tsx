@@ -102,7 +102,7 @@ function CompanyForm({ company }: { company: Company }) {
         <Field id="name" label="Tên doanh nghiệp" required error={errors.name?.message}>
           <Input
             id="name"
-            placeholder="vd: Công ty Cổ phần Công nghệ Lumora"
+            placeholder="vd: Công ty Rik Tech"
             aria-invalid={!!errors.name}
             {...register('name')}
           />
@@ -111,7 +111,7 @@ function CompanyForm({ company }: { company: Company }) {
           <Field
             id="shortName"
             label="Tên viết tắt / thương hiệu"
-            hint="Hiển thị gọn ở thanh điều hướng, vd: Lumora Tech"
+            hint="Hiển thị gọn ở thanh điều hướng, vd: Rik Tech"
             error={errors.shortName?.message}
           >
             <Input id="shortName" aria-invalid={!!errors.shortName} {...register('shortName')} />

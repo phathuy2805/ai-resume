@@ -1,9 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
-import { ArrowRight, Loader2, Lock, Mail } from 'lucide-react';
-import { useForm, useWatch } from 'react-hook-form';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 import { login as loginApi } from '@/api/auth';
 import { AuthFormError, AuthPageHeader } from '@/components/auth/AuthPageHeader';
 import { Field, IconInput, PasswordInput } from '@/components/common/FormField';
@@ -13,6 +7,12 @@ import { handleFormError } from '@/lib/errorUtils';
 import { safeCandidateReturnTo } from '@/lib/loginRedirect';
 import { loginSchema, type LoginFormValues } from '@/lib/schemas/auth.schema';
 import { roleHome, useAuth } from '@/providers/auth-context';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
+import { ArrowRight, Loader2, Lock, Mail } from 'lucide-react';
+import { useForm, useWatch } from 'react-hook-form';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 
 export default function LoginPage() {
   const navigate = useNavigate();

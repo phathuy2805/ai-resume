@@ -1,5 +1,3 @@
-import { AlertCircle, FolderOpen, Loader2, RotateCcw, SearchX } from 'lucide-react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import EmptyState from '@/components/common/EmptyState';
 import PageHeader from '@/components/common/PageHeader';
 import {
@@ -31,8 +29,28 @@ import { HR_STATUS, scoreTone } from '@/lib/applicationStatus';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { ApplicationStatus } from '@/types/applications';
+import { AlertCircle, FolderOpen, Loader2, RotateCcw, SearchX } from 'lucide-react';
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 type ScoreBand = 'ALL' | 'PASS' | 'CONSIDER' | 'REJECT';
+type StatusOptionKey = 'ALL' | ApplicationStatus;
+
+const STATUS_DOT_COLOR: Record<StatusOptionKey, string> = {
+  ALL: 'bg-slate-400',
+  SUBMITTED: 'bg-slate-400',
+  SCREENING: 'bg-[#1E5B47]',
+  SCREENING_FAILED: 'bg-rose-500',
+  SCREENED: 'bg-sky-500',
+  SHORTLISTED: 'bg-emerald-500',
+  REJECTED: 'bg-slate-400',
+  INTERVIEW_INVITED: 'bg-[#1E5B47]',
+  INTERVIEWING: 'bg-[#1E5B47]',
+  EVALUATED: 'bg-amber-500',
+  PASSED: 'bg-emerald-600',
+  FAILED: 'bg-rose-500',
+};
 
 function HRCandidatesRedirect() {
   const jobsQuery = useMyJobs({ limit: 100 });
@@ -60,6 +78,12 @@ export default function HRCandidatesPage() {
 function HRCandidatesPageContent({ jobId }: { jobId: string }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [hoveredStatus, setHoveredStatus] = useState<{
+    key: StatusOptionKey;
+    top: number;
+    left: number;
+    right: number;
+  } | null>(null);
 
   const myJobsQuery = useMyJobs({ limit: 100 });
   const jobQuery = useMyJob(jobId);
@@ -179,20 +203,114 @@ function HRCandidatesPageContent({ jobId }: { jobId: string }) {
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <Select
             value={statusParam}
-            onValueChange={(value) => updateParams({ status: value, page: '1' })}
+            onOpenChange={(open) => {
+              if (!open) setHoveredStatus(null);
+            }}
+            onValueChange={(value) => {
+              setHoveredStatus(null);
+              updateParams({ status: value, page: '1' });
+            }}
           >
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Tất cả trạng thái</SelectItem>
+            <SelectContent onMouseLeave={() => setHoveredStatus(null)}>
+              <SelectItem
+                value="ALL"
+                onMouseEnter={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setHoveredStatus({
+                    key: 'ALL',
+                    top: rect.top + rect.height / 2,
+                    left: rect.left,
+                    right: rect.right,
+                  });
+                }}
+                onFocus={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setHoveredStatus({
+                    key: 'ALL',
+                    top: rect.top + rect.height / 2,
+                    left: rect.left,
+                    right: rect.right,
+                  });
+                }}
+              >
+                Tất cả trạng thái
+              </SelectItem>
               {(Object.keys(HR_STATUS) as ApplicationStatus[]).map((status) => (
-                <SelectItem key={status} value={status}>
+                <SelectItem
+                  key={status}
+                  value={status}
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setHoveredStatus({
+                      key: status,
+                      top: rect.top + rect.height / 2,
+                      left: rect.left,
+                      right: rect.right,
+                    });
+                  }}
+                  onFocus={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setHoveredStatus({
+                      key: status,
+                      top: rect.top + rect.height / 2,
+                      left: rect.left,
+                      right: rect.right,
+                    });
+                  }}
+                >
                   {HR_STATUS[status].label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+
+          {hoveredStatus &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              (() => {
+                const cardWidth = 256;
+                const openLeft = hoveredStatus.right + 12 + cardWidth > window.innerWidth - 12;
+                const posX = openLeft
+                  ? Math.max(12, hoveredStatus.left - cardWidth - 12)
+                  : hoveredStatus.right + 12;
+                const posY = Math.max(48, Math.min(window.innerHeight - 48, hoveredStatus.top));
+                const label =
+                  hoveredStatus.key === 'ALL'
+                    ? 'Tất cả trạng thái'
+                    : HR_STATUS[hoveredStatus.key].label;
+                const description =
+                  hoveredStatus.key === 'ALL'
+                    ? 'Hiển thị toàn bộ hồ sơ ứng viên ở mọi giai đoạn.'
+                    : HR_STATUS[hoveredStatus.key].description;
+
+                return (
+                  <div
+                    role="tooltip"
+                    style={{ top: `${posY}px`, left: `${posX}px`, width: `${cardWidth}px` }}
+                    className="pointer-events-none fixed z-[60] -translate-y-1/2 rounded-xl border border-border/80 bg-white px-3.5 py-2.5 shadow-[0_12px_28px_-8px_rgba(15,23,42,0.18)] ring-1 ring-black/[0.04]"
+                  >
+                    <div className="mb-1 flex items-center gap-2">
+                      <span
+                        className={cn(
+                          'h-2 w-2 shrink-0 rounded-full',
+                          STATUS_DOT_COLOR[hoveredStatus.key],
+                        )}
+                      />
+                      <span className="font-display text-xs font-semibold text-foreground">
+                        {label}
+                      </span>
+                    </div>
+                    <p className="text-[12px] leading-relaxed text-muted-foreground">
+                      {description}
+                    </p>
+                  </div>
+                );
+              })(),
+              document.body,
+            )}
 
           <Select
             value={scoreBand}
@@ -229,7 +347,7 @@ function HRCandidatesPageContent({ jobId }: { jobId: string }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="createdAt_desc">Mới nộp nhất</SelectItem>
+              <SelectItem value="createdAt_desc">Nộp mới nhất</SelectItem>
               <SelectItem value="createdAt_asc">Nộp lâu nhất</SelectItem>
               <SelectItem value="score_desc">Điểm cao nhất</SelectItem>
               <SelectItem value="score_asc">Điểm thấp nhất</SelectItem>
