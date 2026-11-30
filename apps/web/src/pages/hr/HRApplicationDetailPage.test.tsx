@@ -535,4 +535,25 @@ describe('HRApplicationDetailPage (hook thật)', () => {
       'Hồ sơ đang được chấm hoặc đã có quyết định nên không thể chấm lại',
     );
   });
+
+  it('chuyển lỗi kỹ thuật Gemini API trong Lịch sử trạng thái sang thông báo mềm dễ hiểu cho HR', async () => {
+    mockGet({
+      statusHistories: [
+        {
+          id: 'h-err',
+          fromStatus: 'SCREENING',
+          toStatus: 'SCREENING_FAILED',
+          changedById: null,
+          reason: 'PARSE: Gemini request failed with status 429 RESOURCE_EXHAUSTED',
+          changedAt: '2026-11-20T10:05:00Z',
+        },
+      ],
+    });
+    renderPage();
+
+    expect(
+      await screen.findByText(/Hệ thống AI tạm thời quá tải, vui lòng thử chấm lại sau ít phút/),
+    ).toBeDefined();
+    expect(screen.queryByText(/RESOURCE_EXHAUSTED/)).toBeNull();
+  });
 });

@@ -7,6 +7,7 @@ import {
   reEvaluateInterview,
 } from '@/api/interviewEvaluation';
 import { queryKeys } from '@/api/queryKeys';
+import { toApiError } from '@/lib/apiError';
 import type { InterviewDecisionPayload } from '@/types/interviewEvaluation';
 
 export function useApplicationInterview(applicationId: string) {
@@ -15,6 +16,11 @@ export function useApplicationInterview(applicationId: string) {
     queryFn: ({ signal }) => getApplicationInterview(applicationId, signal),
     enabled: Boolean(applicationId),
     meta: { errorMode: 'local' },
+    retry: (failureCount, error) => {
+      const status = toApiError(error).status;
+      if (status === 400 || status === 403 || status === 404) return false;
+      return failureCount < 2;
+    },
     refetchInterval: (query) => {
       const interview = query.state.data;
       if (!interview || query.state.error || interview.evaluationError) return false;

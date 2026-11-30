@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as interviewHooks from '@/hooks/useInterviewEvaluation';
+import { ApiError } from '@/types/api';
 import type { ApplicationInterview } from '@/types/interviewEvaluation';
 import HRInterviewPanel from './HRInterviewPanel';
 
@@ -107,6 +108,7 @@ describe('HRInterviewPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đạt' }));
     expect(screen.getByText('Bạn đang chọn khác đề xuất của AI')).toBeDefined();
     expect(screen.getByText(/Quyết định không thể hoàn tác/)).toBeDefined();
+    expect(screen.getByText(/không gửi kết quả Đạt\/Không đạt qua email/)).toBeDefined();
     const note = screen.getByLabelText('Ghi chú nội bộ') as HTMLTextAreaElement;
     const message = screen.getByLabelText(/Lời nhắn gửi ứng viên/) as HTMLTextAreaElement;
     expect(message.maxLength).toBe(500);
@@ -144,5 +146,34 @@ describe('HRInterviewPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đánh giá lại' }));
     expect(screen.getByText('Không thể đánh giá phiên.')).toBeDefined();
     expect(reevaluate).toHaveBeenCalledWith('interview-1');
+  });
+
+  it('hiển thị "Chưa tới giai đoạn phỏng vấn" thay vì lỗi khi hồ sơ chưa có phiên phỏng vấn (404)', () => {
+    vi.spyOn(interviewHooks, 'useApplicationInterview').mockReturnValue({
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: new ApiError('Chưa có phiên phỏng vấn', {
+        kind: 'http',
+        status: 404,
+        code: 'INTERVIEW_NOT_FOUND',
+      }),
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof interviewHooks.useApplicationInterview>);
+    vi.spyOn(interviewHooks, 'useDecideInterview').mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof interviewHooks.useDecideInterview>);
+    vi.spyOn(interviewHooks, 'useReEvaluateInterview').mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof interviewHooks.useReEvaluateInterview>);
+
+    render(
+      <HRInterviewPanel applicationId="application-1" jobId="job-1" applicationStatus="SCREENED" />,
+    );
+
+    expect(screen.getByText('Chưa tới giai đoạn phỏng vấn')).toBeDefined();
+    expect(screen.queryByText('Không thể tải thông tin phỏng vấn')).toBeNull();
   });
 });
