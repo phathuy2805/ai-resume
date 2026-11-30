@@ -26,6 +26,7 @@ import {
   toDecisionDto,
   toJobApplicationListItem,
   toJobStatsDto,
+  toJobsOverviewStatsDto,
   toMyApplicationDto,
 } from './applications.mapper.js';
 import { ApplicationsRepository } from './applications.repository.js';
@@ -37,6 +38,7 @@ import type {
   GetJobApplicationsQueryType,
   GetJobApplicationsResType,
   GetJobStatsResType,
+  GetJobsOverviewStatsResType,
   MyApplicationResType,
   RescreenResType,
 } from './applications.schema.js';
@@ -232,6 +234,11 @@ export class ApplicationsService {
     await this.assertJobOwner(jobId, userId);
     const rows = await this.applicationsRepo.getJobStatsRows(jobId);
     return toJobStatsDto(rows);
+  }
+
+  async getOverviewStats(userId: string): Promise<GetJobsOverviewStatsResType> {
+    const { jobs, rows } = await this.applicationsRepo.getOverviewStatsDataForHr(userId);
+    return toJobsOverviewStatsDto(jobs, rows);
   }
 
   async getCvSignedUrl(userId: string, applicationId: string): Promise<GetApplicationCvUrlResType> {

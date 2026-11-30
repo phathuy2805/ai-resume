@@ -172,6 +172,14 @@ export interface JobStatsRow {
   aiRecommendation: string | null;
   hrDecisionAt: Date | null;
   screeningResult: { totalScore: number } | null;
+  interview?: {
+    result: {
+      technicalScore: number;
+      communicationScore: number;
+      relevanceScore: number;
+      evidenceScore: number;
+    } | null;
+  } | null;
 }
 
 @Injectable()
@@ -440,7 +448,54 @@ export class ApplicationsRepository {
         aiRecommendation: true,
         hrDecisionAt: true,
         screeningResult: { select: { totalScore: true } },
+        interview: {
+          select: {
+            result: {
+              select: {
+                technicalScore: true,
+                communicationScore: true,
+                relevanceScore: true,
+                evidenceScore: true,
+              },
+            },
+          },
+        },
       },
     });
+  }
+
+  async getOverviewStatsDataForHr(hrId: string): Promise<{
+    jobs: Array<{
+      id: string;
+      title: string;
+      status: 'OPEN' | 'CLOSED';
+      cvPassThreshold: number;
+    }>;
+    rows: Array<JobStatsRow & { jobId: string }>;
+  }> {
+    const [jobs, rows] = await Promise.all([
+      this.prisma.job.findMany({
+        where: { createdById: hrId },
+        orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          cvPassThreshold: true,
+        },
+      }),
+      this.prisma.application.findMany({
+        where: { job: { createdById: hrId } },
+        select: {
+          jobId: true,
+          status: true,
+          aiRecommendation: true,
+          hrDecisionAt: true,
+          screeningResult: { select: { totalScore: true } },
+        },
+      }),
+    ]);
+
+    return { jobs, rows };
   }
 }

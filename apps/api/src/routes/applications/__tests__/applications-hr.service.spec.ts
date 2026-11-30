@@ -104,6 +104,7 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
     findDecisionContext: ReturnType<typeof vi.fn>;
     applyDecision: ReturnType<typeof vi.fn>;
     getJobStatsRows: ReturnType<typeof vi.fn>;
+    getOverviewStatsDataForHr: ReturnType<typeof vi.fn>;
     findCvKeyById: ReturnType<typeof vi.fn>;
     findCandidateCvKeyById: ReturnType<typeof vi.fn>;
     findByCandidate: ReturnType<typeof vi.fn>;
@@ -121,6 +122,7 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
       findDecisionContext: vi.fn(),
       applyDecision: vi.fn(),
       getJobStatsRows: vi.fn(),
+      getOverviewStatsDataForHr: vi.fn(),
       findCvKeyById: vi.fn(),
       findCandidateCvKeyById: vi.fn(),
       findByCandidate: vi.fn(),
@@ -489,7 +491,7 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
   });
 
   describe('getJobStats', () => {
-    it('computes status counts, 10-point score buckets, aiPassRate, and hrAgreementRate', async () => {
+    it('computes status counts, 10-point score buckets, aiPassRate, hrAgreementRate, and interviewRubricAverage', async () => {
       const now = new Date();
       const rows: JobStatsRow[] = [
         {
@@ -497,24 +499,42 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
           aiRecommendation: AiRecommendation.PASS,
           hrDecisionAt: now,
           screeningResult: { totalScore: 84 },
+          interview: {
+            result: {
+              technicalScore: 80,
+              communicationScore: 60,
+              relevanceScore: 70,
+              evidenceScore: 90,
+            },
+          },
         },
         {
-          status: ApplicationStatus.REJECTED,
+          status: ApplicationStatus.PASSED,
           aiRecommendation: AiRecommendation.CONSIDER,
           hrDecisionAt: now,
           screeningResult: { totalScore: 62 },
+          interview: {
+            result: {
+              technicalScore: 90,
+              communicationScore: 70,
+              relevanceScore: 80,
+              evidenceScore: 80,
+            },
+          },
         },
         {
           status: ApplicationStatus.SCREENED,
           aiRecommendation: AiRecommendation.PASS,
           hrDecisionAt: null,
           screeningResult: { totalScore: 100 },
+          interview: null,
         },
         {
           status: ApplicationStatus.SUBMITTED,
           aiRecommendation: null,
           hrDecisionAt: null,
           screeningResult: null,
+          interview: null,
         },
       ];
       repo.getJobStatsRows.mockResolvedValueOnce(rows);
@@ -535,14 +555,79 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
       expect(stats.scoreDistribution.find((b) => b.range === '80-89')?.count).toBe(1);
       expect(stats.scoreDistribution.find((b) => b.range === '90-100')?.count).toBe(1);
       expect(stats.scoreDistribution.find((b) => b.range === '60-69')?.count).toBe(1);
+      expect(stats.interviewRubricAverage).toEqual({
+        evaluatedCount: 2,
+        benchmark: 60,
+        technical: 85,
+        communication: 65,
+        relevance: 75,
+        evidence: 85,
+      });
     });
 
-    it('returns 0 aiPassRate and null hrAgreementRate when job has 0 applications', async () => {
+    it('returns 0 aiPassRate, null hrAgreementRate, and null interviewRubricAverage when job has 0 applications', async () => {
       repo.getJobStatsRows.mockResolvedValueOnce([]);
       const stats = await service.getJobStats(HR_A, JOB_ID);
       expect(stats.totalApplications).toBe(0);
       expect(stats.aiPassRate).toBe(0);
       expect(stats.hrAgreementRate).toBeNull();
+      expect(stats.interviewRubricAverage).toBeNull();
+    });
+  });
+
+  describe('getOverviewStats', () => {
+    it('aggregates overall stats across all HR jobs and returns per-job breakdown', async () => {
+      const JOB_2 = 'job-2';
+      repo.getOverviewStatsDataForHr.mockResolvedValueOnce({
+        jobs: [
+          { id: JOB_ID, title: 'Senior Backend', status: 'OPEN', cvPassThreshold: 70 },
+          { id: JOB_2, title: 'Data Analyst', status: 'CLOSED', cvPassThreshold: 65 },
+        ],
+        rows: [
+          {
+            jobId: JOB_ID,
+            status: ApplicationStatus.PASSED,
+            aiRecommendation: AiRecommendation.PASS,
+            hrDecisionAt: new Date('2026-11-20T10:00:00.000Z'),
+            screeningResult: { totalScore: 90 },
+          },
+          {
+            jobId: JOB_ID,
+            status: ApplicationStatus.SCREENED,
+            aiRecommendation: AiRecommendation.CONSIDER,
+            hrDecisionAt: null,
+            screeningResult: { totalScore: 68 },
+          },
+          {
+            jobId: JOB_2,
+            status: ApplicationStatus.REJECTED,
+            aiRecommendation: AiRecommendation.REJECT,
+            hrDecisionAt: new Date('2026-11-21T10:00:00.000Z'),
+            screeningResult: { totalScore: 42 },
+          },
+        ],
+      });
+
+      const overview = await service.getOverviewStats(HR_A);
+
+      expect(overview.totalJobs).toBe(2);
+      expect(overview.openJobs).toBe(1);
+      expect(overview.closedJobs).toBe(1);
+      expect(overview.overall.totalApplications).toBe(3);
+      expect(overview.overall.aiPassRate).toBe(0.3333);
+      expect(overview.overall.hrAgreementRate).toBe(1);
+      expect(overview.byJob).toHaveLength(2);
+      expect(overview.byJob[0]).toMatchObject({
+        jobId: JOB_ID,
+        totalApplications: 2,
+        pendingReviewCount: 1,
+        passedCount: 1,
+      });
+      expect(overview.byJob[1]).toMatchObject({
+        jobId: JOB_2,
+        totalApplications: 1,
+        rejectedCount: 1,
+      });
     });
   });
 

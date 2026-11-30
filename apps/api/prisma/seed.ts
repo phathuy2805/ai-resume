@@ -91,6 +91,7 @@ const SEED_JOBS = [
     preferredSkills: ['TikTok Ads', 'Copywriting', 'Email Marketing', 'Canva', 'A/B Testing'],
     minYearsExperience: 2,
     level: JobLevel.MIDDLE,
+    status: JobStatus.OPEN,
     cvPassThreshold: 70,
     interviewQuestionCount: 3,
     rubricWeights: {
@@ -98,6 +99,90 @@ const SEED_JOBS = [
       communication: 30,
       relevance: 25,
       evidence: 15,
+    },
+  },
+  {
+    id: 'a1b2c3d4-1111-4aaa-8bbb-111111111105',
+    title: 'Senior Frontend React / TypeScript Engineer',
+    description:
+      'Xây dựng giao diện web hiệu năng cao, trải nghiệm mượt mà cho nền tảng SaaS tuyển dụng và thương mại điện tử. Phối hợp chặt chẽ với Product Designer và Backend để tối ưu Core Web Vitals, accessibility và kiến trúc component.',
+    requirements:
+      'Tối thiểu 3 năm kinh nghiệm React, TypeScript, Tailwind CSS và quản lý state (TanStack Query / Zustand). Có kinh nghiệm tối ưu bundle và viết test bằng Vitest / Testing Library.',
+    requiredSkills: ['React', 'TypeScript', 'Tailwind CSS', 'REST API', 'Git'],
+    preferredSkills: ['Next.js', 'TanStack Query', 'Vitest', 'Vite', 'Accessibility'],
+    minYearsExperience: 3,
+    level: JobLevel.SENIOR,
+    status: JobStatus.OPEN,
+    cvPassThreshold: 70,
+    interviewQuestionCount: 3,
+    rubricWeights: {
+      technical: 35,
+      communication: 25,
+      relevance: 20,
+      evidence: 20,
+    },
+  },
+  {
+    id: 'a1b2c3d4-2222-4aaa-8bbb-222222222206',
+    title: 'QA Automation Engineer (Playwright / Cypress)',
+    description:
+      'Thiết kế chiến lược kiểm thử tự động end-to-end và API cho hệ thống microservices, tích hợp kiểm thử vào pipeline CI/CD để đảm bảo chất lượng phát hành liên tục.',
+    requirements:
+      'Tối thiểu 2 năm kinh nghiệm Automation Testing với Playwright hoặc Cypress, thành thạo TypeScript/JavaScript, kiểm thử API và viết test plan rõ ràng.',
+    requiredSkills: ['Playwright', 'TypeScript', 'API Testing', 'CI/CD', 'SQL'],
+    preferredSkills: ['Cypress', 'Postman', 'Docker', 'Performance Testing', 'Jest'],
+    minYearsExperience: 2,
+    level: JobLevel.MIDDLE,
+    status: JobStatus.OPEN,
+    cvPassThreshold: 65,
+    interviewQuestionCount: 3,
+    rubricWeights: {
+      technical: 35,
+      communication: 20,
+      relevance: 25,
+      evidence: 20,
+    },
+  },
+  {
+    id: 'a1b2c3d4-3333-4aaa-8bbb-333333333307',
+    title: 'DevOps / Cloud Infrastructure Engineer',
+    description:
+      'Vận hành hạ tầng cloud trên AWS, tự động hóa triển khai bằng Terraform và Kubernetes, thiết lập hệ thống giám sát, cảnh báo và đảm bảo SLA 99.95% cho các dịch vụ production.',
+    requirements:
+      'Tối thiểu 3 năm kinh nghiệm Docker, Kubernetes, AWS, Terraform và CI/CD (GitHub Actions / GitLab CI).',
+    requiredSkills: ['Docker', 'Kubernetes', 'AWS', 'Terraform', 'CI/CD', 'Linux'],
+    preferredSkills: ['Prometheus', 'Grafana', 'PostgreSQL', 'Helm', 'Nginx'],
+    minYearsExperience: 3,
+    level: JobLevel.SENIOR,
+    status: JobStatus.CLOSED,
+    cvPassThreshold: 70,
+    interviewQuestionCount: 3,
+    rubricWeights: {
+      technical: 40,
+      communication: 15,
+      relevance: 25,
+      evidence: 20,
+    },
+  },
+  {
+    id: 'a1b2c3d4-4444-4aaa-8bbb-444444444408',
+    title: 'Product Designer (UI/UX)',
+    description:
+      'Chịu trách nhiệm nghiên cứu hành vi người dùng, thiết kế wireframe, prototype và hệ thống Design System trên Figma cho các sản phẩm web & mobile của Rik Tech.',
+    requirements:
+      'Tối thiểu 2 năm kinh nghiệm thiết kế UI/UX sản phẩm số, thành thạo Figma, tư duy hệ thống và khả năng trình bày giải pháp thiết kế dựa trên dữ liệu.',
+    requiredSkills: ['Figma', 'UI/UX Design', 'Design System', 'Prototyping', 'User Research'],
+    preferredSkills: ['HTML/CSS', 'Usability Testing', 'Motion Design', 'Product Thinking'],
+    minYearsExperience: 2,
+    level: JobLevel.MIDDLE,
+    status: JobStatus.CLOSED,
+    cvPassThreshold: 65,
+    interviewQuestionCount: 3,
+    rubricWeights: {
+      technical: 30,
+      communication: 30,
+      relevance: 20,
+      evidence: 20,
     },
   },
 ];
@@ -795,6 +880,7 @@ async function main() {
   );
 
   for (const job of SEED_JOBS) {
+    const jobStatus = 'status' in job ? job.status : JobStatus.OPEN;
     await prisma.job.upsert({
       where: { id: job.id },
       update: {
@@ -805,7 +891,7 @@ async function main() {
         preferredSkills: job.preferredSkills,
         minYearsExperience: job.minYearsExperience,
         level: job.level,
-        status: JobStatus.OPEN,
+        status: jobStatus,
         cvPassThreshold: job.cvPassThreshold,
         interviewQuestionCount: job.interviewQuestionCount,
         rubricWeights: job.rubricWeights,
@@ -820,7 +906,7 @@ async function main() {
         preferredSkills: job.preferredSkills,
         minYearsExperience: job.minYearsExperience,
         level: job.level,
-        status: JobStatus.OPEN,
+        status: jobStatus,
         cvPassThreshold: job.cvPassThreshold,
         interviewQuestionCount: job.interviewQuestionCount,
         rubricWeights: job.rubricWeights,
@@ -952,6 +1038,7 @@ async function main() {
                 embedMs: 190 + i * 15,
                 scoreMs: 360 + i * 20,
                 explainMs: 410 + i * 25,
+                totalMs: 1440 + i * 90,
               },
               processingDurationMs: 1440 + i * 90,
             },
@@ -1137,7 +1224,7 @@ async function main() {
                 strengths: spec.strengths,
                 gaps: spec.gaps,
               },
-              timings: { parseCvMs: 450, embedMs: 180, scoreMs: 320, explainMs: 390 },
+              timings: { parseCvMs: 450, embedMs: 180, scoreMs: 320, explainMs: 390, totalMs: 1340 },
               processingDurationMs: 1340,
             },
           },
@@ -1240,7 +1327,538 @@ async function main() {
     }
   }
 
-  console.log('✅ Seeded 5 demo candidates with full 2-round interview & statistics data.');
+  const EXTRA_POOL_CANDIDATES = [
+    { email: 'lan.phuong@demo.hireflow.vn', fullName: 'Trần Lan Phương' },
+    { email: 'quoc.bao@demo.hireflow.vn', fullName: 'Lê Quốc Bảo' },
+    { email: 'ngoc.han@demo.hireflow.vn', fullName: 'Phạm Ngọc Hân' },
+    { email: 'hoang.nam@demo.hireflow.vn', fullName: 'Vũ Hoàng Nam' },
+    { email: 'khanh.linh@demo.hireflow.vn', fullName: 'Đỗ Khánh Linh' },
+    { email: 'tuan.kiethr@demo.hireflow.vn', fullName: 'Ngô Tuấn Kiệt' },
+    { email: 'my.duyen@demo.hireflow.vn', fullName: 'Bùi Mỹ Duyên' },
+    { email: 'thanh.phong@demo.hireflow.vn', fullName: 'Đặng Thanh Phong' },
+    { email: 'kim.ngan@demo.hireflow.vn', fullName: 'Huỳnh Kim Ngân' },
+    { email: 'nhat.minh@demo.hireflow.vn', fullName: 'Nguyễn Nhật Minh' },
+    { email: 'phuong.thao@demo.hireflow.vn', fullName: 'Trịnh Phương Thảo' },
+    { email: 'anh.khoi@demo.hireflow.vn', fullName: 'Lý Anh Khôi' },
+  ];
+
+  const extraPoolUsers: Array<{ id: string; email: string; fullName: string }> = [];
+  for (const cand of EXTRA_POOL_CANDIDATES) {
+    const u = await prisma.user.upsert({
+      where: { email: cand.email },
+      update: { fullName: cand.fullName, passwordHash, role: Role.CANDIDATE },
+      create: {
+        email: cand.email,
+        fullName: cand.fullName,
+        passwordHash,
+        role: Role.CANDIDATE,
+      },
+    });
+    extraPoolUsers.push(u);
+  }
+
+  interface DomainScenario {
+    jobId: string;
+    slug: string;
+    yearsBase: number;
+    questions: Array<{ q: string; type: string; skill: string; goodA: string; weakA: string }>;
+  }
+
+  const DOMAIN_SCENARIOS: DomainScenario[] = [
+    {
+      jobId: 'e28f8296-2826-57b3-85c3-f2f880b2e234',
+      slug: 'Data_Analyst',
+      yearsBase: 3,
+      questions: [
+        {
+          q: 'Bạn thiết kế bộ chỉ số KPI và dashboard theo dõi chuyển đổi người dùng như thế nào?',
+          type: 'TECHNICAL',
+          skill: 'PowerBI / KPI',
+          goodA: 'Mình tách funnel theo từng bước Activation → Retention, dùng cohort theo tuần trên PowerBI kết hợp DAX để tính tỷ lệ giữ chân D7/D30.',
+          weakA: 'Em thường lấy tổng số người dùng theo tháng rồi vẽ biểu đồ cột trên Excel hoặc PowerBI.',
+        },
+        {
+          q: 'Khi truy vấn SQL trên bảng sự kiện hàng chục triệu dòng bị chậm, bạn tối ưu ra sao?',
+          type: 'TECHNICAL',
+          skill: 'SQL',
+          goodA: 'Mình partition bảng theo ngày, lọc sớm trong CTE, thay subquery tương quan bằng window function và kiểm tra execution plan.',
+          weakA: 'Em chọn lọc lại điều kiện WHERE hoặc xuất bớt dữ liệu ra CSV để xử lý.',
+        },
+        {
+          q: 'Hãy kể một phân tích dữ liệu của bạn giúp team sản phẩm hoặc kinh doanh ra quyết định cụ thể.',
+          type: 'BEHAVIORAL',
+          skill: 'Data Analysis',
+          goodA: 'Phân tích drop-off ở bước thanh toán cho thấy user mobile thoát vì form dài; sau khi rút gọn 2 bước, conversion tăng 14%.',
+          weakA: 'Em làm báo cáo doanh thu hằng tuần gửi cho quản lý xem.',
+        },
+      ],
+    },
+    {
+      jobId: 'f39a9307-3937-68c4-96d4-a3a991c3f345',
+      slug: 'Digital_Marketing',
+      yearsBase: 3,
+      questions: [
+        {
+          q: 'Bạn tối ưu chi phí CAC và ROAS khi chạy song song Google Ads và Meta Ads như thế nào?',
+          type: 'TECHNICAL',
+          skill: 'Google Ads / Meta Ads',
+          goodA: 'Mình gắn UTM + GA4 conversion tracking chuẩn, chia phễu remarketing riêng và A/B test 3 mẫu creative mỗi tuần để cắt nhóm quảng cáo CPA cao.',
+          weakA: 'Em theo dõi lượt click và tăng ngân sách cho bài nào có nhiều tương tác.',
+        },
+        {
+          q: 'Chiến lược SEO nội dung của bạn để đưa từ khóa cạnh tranh lên top bền vững là gì?',
+          type: 'TECHNICAL',
+          skill: 'SEO',
+          goodA: 'Mình gom cụm topic cluster theo search intent, tối ưu internal link, Core Web Vitals và cập nhật nội dung theo dữ liệu Search Console.',
+          weakA: 'Em viết bài chuẩn SEO chèn từ khóa vào tiêu đề và thẻ mô tả.',
+        },
+        {
+          q: 'Chia sẻ một chiến dịch có kết quả thấp hơn kỳ vọng và cách bạn xoay chuyển tình hình.',
+          type: 'BEHAVIORAL',
+          skill: 'Content Marketing',
+          goodA: 'Chiến dịch B2B ban đầu CTR chỉ 0.7%, mình đổi thông điệp sang case study thực tế và landing page tối ưu form, giúp CPL giảm 32%.',
+          weakA: 'Có chiến dịch ít lead nên em đề xuất tạm dừng và đổi sang chạy kênh khác.',
+        },
+      ],
+    },
+    {
+      jobId: 'a1b2c3d4-1111-4aaa-8bbb-111111111105',
+      slug: 'Senior_Frontend',
+      yearsBase: 4,
+      questions: [
+        {
+          q: 'Bạn tổ chức quản lý server state và tối ưu re-render trong ứng dụng React quy mô lớn ra sao?',
+          type: 'TECHNICAL',
+          skill: 'React / TanStack Query',
+          goodA: 'Mình tách server state qua TanStack Query với queryKey chuẩn hóa, còn UI state cục bộ giữ ở component hoặc Zustand kết hợp memo hóa đúng chỗ.',
+          weakA: 'Em lưu toàn bộ dữ liệu API vào Context hoặc Redux rồi dùng useEffect để gọi lại.',
+        },
+        {
+          q: 'Quy trình bạn kiểm soát chất lượng TypeScript và tối ưu tốc độ tải trang (bundle size)?',
+          type: 'TECHNICAL',
+          skill: 'TypeScript / Vite',
+          goodA: 'Bật strict mode, type-safe API schema, tách route bằng React.lazy và phân tích chunk bằng rollup-plugin-visualizer để giảm initial JS 40%.',
+          weakA: 'Em khai báo interface cơ bản và build bằng Vite mặc định.',
+        },
+        {
+          q: 'Hãy kể một bài toán UI/UX phức tạp bạn từng phối hợp với Designer để giải quyết.',
+          type: 'BEHAVIORAL',
+          skill: 'UI Engineering',
+          goodA: 'Bảng lọc dữ liệu 10.000 dòng bị giật; mình áp dụng virtualization và debounce URL search params, giữ FPS ổn định 60fps.',
+          weakA: 'Em code đúng theo file Figma Designer gửi sang.',
+        },
+      ],
+    },
+    {
+      jobId: 'a1b2c3d4-2222-4aaa-8bbb-222222222206',
+      slug: 'QA_Automation',
+      yearsBase: 3,
+      questions: [
+        {
+          q: 'Bạn xử lý flaky tests trong bộ test Playwright/Cypress khi chạy trên CI/CD như thế nào?',
+          type: 'TECHNICAL',
+          skill: 'Playwright / CI/CD',
+          goodA: 'Mình loại bỏ hard wait, dùng auto-waiting locator theo role/testid, cô lập test data qua API seed và bật trace viewer khi retry trên CI.',
+          weakA: 'Em tăng thời gian sleep/timeout lên cao hơn để test không bị fail ngẫu nhiên.',
+        },
+        {
+          q: 'Cách bạn thiết kế bộ kiểm thử API tự động trước khi chạy E2E UI?',
+          type: 'TECHNICAL',
+          skill: 'API Testing',
+          goodA: 'Dùng Playwright request context kiểm tra status, contract schema và edge cases phân quyền 401/403 trước khi vào luồng UI.',
+          weakA: 'Em test API thủ công bằng Postman rồi mới viết kịch bản giao diện.',
+        },
+        {
+          q: 'Kể về một lỗi nghiêm trọng ở production mà bạn rút kinh nghiệm để bổ sung vào regression suite.',
+          type: 'BEHAVIORAL',
+          skill: 'Test Strategy',
+          goodA: 'Lỗi race condition khi nộp form 2 lần liên tiếp; mình bổ sung test double-submit và chặn nút gửi trên UI lẫn idempotency API.',
+          weakA: 'Em ghi nhận bug lên Jira để dev sửa rồi test lại màn hình đó.',
+        },
+      ],
+    },
+    {
+      jobId: 'a1b2c3d4-3333-4aaa-8bbb-333333333307',
+      slug: 'DevOps_Cloud',
+      yearsBase: 4,
+      questions: [
+        {
+          q: 'Bạn thiết kế pipeline CI/CD zero-downtime deployment với Docker và Kubernetes như thế nào?',
+          type: 'TECHNICAL',
+          skill: 'Kubernetes / CI/CD',
+          goodA: 'Dùng multi-stage Dockerfile nhẹ, rolling update với readinessProbe/livenessProbe và rollback tự động nếu healthcheck lỗi.',
+          weakA: 'Em build Docker image rồi SSH lên server pull về và restart container.',
+        },
+        {
+          q: 'Kinh nghiệm của bạn trong việc quản lý hạ tầng AWS bằng Terraform và giám sát hệ thống?',
+          type: 'TECHNICAL',
+          skill: 'AWS / Terraform',
+          goodA: 'Tổ chức Terraform module theo môi trường, lưu remote state trên S3 + DynamoDB lock, giám sát qua Prometheus + Grafana cảnh báo Telegram/Slack.',
+          weakA: 'Em tạo EC2 và RDS trực tiếp trên AWS Console khi cần.',
+        },
+        {
+          q: 'Hãy chia sẻ một sự cố downtime hoặc spike CPU production mà bạn đã xử lý.',
+          type: 'BEHAVIORAL',
+          skill: 'Incident Response',
+          goodA: 'Pod bị OOMKilled do memory leak; mình lấy heap dump, tăng HPA scale-out tạm thời trong 5 phút và cấu hình alert ngưỡng RAM 80%.',
+          weakA: 'Em khởi động lại server để hệ thống chạy lại bình thường.',
+        },
+      ],
+    },
+    {
+      jobId: 'a1b2c3d4-4444-4aaa-8bbb-444444444408',
+      slug: 'Product_Designer',
+      yearsBase: 3,
+      questions: [
+        {
+          q: 'Bạn xây dựng và duy trì Design System trên Figma để đồng bộ với đội Frontend như thế nào?',
+          type: 'TECHNICAL',
+          skill: 'Figma / Design System',
+          goodA: 'Chuẩn hóa color/spacing tokens, Auto Layout và component variants theo trạng thái (hover, disabled, error) khớp 1-1 với Tailwind.',
+          weakA: 'Em tạo một trang tập hợp nút bấm và màu sắc để mọi người copy dùng chung.',
+        },
+        {
+          q: 'Làm sao bạn kiểm chứng giải pháp UX mới thực sự cải thiện trải nghiệm người dùng?',
+          type: 'TECHNICAL',
+          skill: 'User Research',
+          goodA: 'Kết hợp usability testing 5 người dùng với tracking tỷ lệ hoàn thành tác vụ và thời gian thao tác trước/sau khi phát hành.',
+          weakA: 'Em tham khảo ý kiến nội bộ team xem giao diện có đẹp và dễ nhìn chưa.',
+        },
+        {
+          q: 'Kể về lần bạn phải bảo vệ một phương án thiết kế trước các ý kiến trái chiều từ Stakeholder.',
+          type: 'BEHAVIORAL',
+          skill: 'Product Thinking',
+          goodA: 'Dùng dữ liệu heatmap và feedback khách hàng chứng minh bước xác nhận rườm rà làm giảm 20% hoàn tất, giúp team thống nhất lược giản.',
+          weakA: 'Em chỉnh sửa lại theo yêu cầu của sếp để kịp tiến độ.',
+        },
+      ],
+    },
+  ];
+
+  const OUTCOME_PROFILES = [
+    {
+      status: ApplicationStatus.PASSED,
+      cvScore: 90,
+      cvRec: AiRecommendation.PASS,
+      iv: { tech: 89, comm: 86, rel: 88, ev: 85, total: 87.3 },
+      ivRec: AiRecommendation.PASS,
+      hrCvNote: 'Hồ sơ rất khớp JD, nhiều kinh nghiệm thực tế. Mời phỏng vấn AI.',
+      hrIvNote: 'Nắm vững chuyên môn và giao tiếp thuyết phục. Chốt Đạt.',
+      candMsg: 'Chúc mừng bạn đã trúng tuyển! Bộ phận Tuyển dụng sẽ liên hệ gửi offer.',
+      goodInterview: true,
+      yearsDelta: 1,
+      matchedRatio: 1,
+    },
+    {
+      status: ApplicationStatus.PASSED,
+      cvScore: 81,
+      cvRec: AiRecommendation.PASS,
+      iv: { tech: 79, comm: 82, rel: 80, ev: 76, total: 79.4 },
+      ivRec: AiRecommendation.PASS,
+      hrCvNote: 'Đáp ứng tốt kỹ năng cốt lõi. Duyệt vào vòng phỏng vấn AI.',
+      hrIvNote: 'Trả lời mạch lạc, có dẫn chứng dự án cụ thể. Đề xuất nhận việc.',
+      candMsg: 'Chúc mừng bạn đã vượt qua vòng phỏng vấn AI của Rik Tech!',
+      goodInterview: true,
+      yearsDelta: 0,
+      matchedRatio: 0.85,
+    },
+    {
+      status: ApplicationStatus.EVALUATED,
+      cvScore: 76,
+      cvRec: AiRecommendation.PASS,
+      iv: { tech: 72, comm: 68, rel: 74, ev: 64, total: 70.1 },
+      ivRec: AiRecommendation.CONSIDER,
+      hrCvNote: 'CV đạt chuẩn, mời phỏng vấn AI kiểm tra thêm kinh nghiệm thực chiến.',
+      hrIvNote: undefined,
+      candMsg: 'Cảm ơn bạn đã hoàn thành phỏng vấn AI. HR đang xem xét kết quả.',
+      goodInterview: true,
+      yearsDelta: 0,
+      matchedRatio: 0.8,
+    },
+    {
+      status: ApplicationStatus.FAILED,
+      cvScore: 73,
+      cvRec: AiRecommendation.CONSIDER,
+      iv: { tech: 49, comm: 56, rel: 52, ev: 42, total: 50.0 },
+      ivRec: AiRecommendation.REJECT,
+      hrCvNote: 'Hồ sơ có từ khóa phù hợp, cho cơ hội phỏng vấn AI để đánh giá sâu.',
+      hrIvNote: 'Trả lời còn chung chung, thiếu dẫn chứng thực tế ở câu hỏi chuyên môn.',
+      candMsg: 'Cảm ơn bạn đã tham gia phỏng vấn. Rất tiếc kết quả chưa phù hợp đợt này.',
+      goodInterview: false,
+      yearsDelta: -1,
+      matchedRatio: 0.65,
+    },
+    {
+      status: ApplicationStatus.SCREENED,
+      cvScore: 67,
+      cvRec: AiRecommendation.CONSIDER,
+      iv: null,
+      ivRec: null,
+      hrCvNote: undefined,
+      hrIvNote: undefined,
+      candMsg: undefined,
+      goodInterview: false,
+      yearsDelta: -1,
+      matchedRatio: 0.6,
+    },
+    {
+      status: ApplicationStatus.REJECTED,
+      cvScore: 46,
+      cvRec: AiRecommendation.REJECT,
+      iv: null,
+      ivRec: null,
+      hrCvNote: 'Thiếu nhiều kỹ năng bắt buộc và số năm kinh nghiệm chưa đạt.',
+      hrIvNote: undefined,
+      candMsg: 'Cảm ơn bạn đã ứng tuyển. Hồ sơ chưa phù hợp với yêu cầu vị trí hiện tại.',
+      goodInterview: false,
+      yearsDelta: -2,
+      matchedRatio: 0.35,
+    },
+  ] as const;
+
+  for (let dIdx = 0; dIdx < DOMAIN_SCENARIOS.length; dIdx++) {
+    const scenario = DOMAIN_SCENARIOS[dIdx];
+    const jobMeta = SEED_JOBS.find((j) => j.id === scenario.jobId);
+    if (!jobMeta) continue;
+
+    for (let pIdx = 0; pIdx < OUTCOME_PROFILES.length; pIdx++) {
+      const profile = OUTCOME_PROFILES[pIdx];
+      const poolUser = extraPoolUsers[(dIdx * 2 + pIdx) % extraPoolUsers.length];
+
+      const existing = await prisma.application.findUnique({
+        where: {
+          unique_application_per_job: { jobId: scenario.jobId, candidateId: poolUser.id },
+        },
+        select: { id: true },
+      });
+      if (existing) continue;
+
+      const matchedCount = Math.max(
+        1,
+        Math.round(jobMeta.requiredSkills.length * profile.matchedRatio),
+      );
+      const matchedReq = jobMeta.requiredSkills.slice(0, matchedCount);
+      const missingReq = jobMeta.requiredSkills.slice(matchedCount);
+      const matchedPref = jobMeta.preferredSkills.slice(0, profile.goodInterview ? 3 : 1);
+      const missingPref = jobMeta.preferredSkills.slice(profile.goodInterview ? 3 : 1);
+      const candYears = Math.max(1, scenario.yearsBase + profile.yearsDelta);
+
+      const submittedAt = new Date(now - (12 - pIdx) * dayMs);
+      const screenedAt = new Date(submittedAt.getTime() + 2 * 60 * 1000);
+      const decidedCvAt = new Date(submittedAt.getTime() + 4 * 60 * 60 * 1000);
+      const startedAt = new Date(submittedAt.getTime() + 25 * 60 * 60 * 1000);
+      const completedAt = new Date(startedAt.getTime() + 10 * 60 * 1000);
+      const evaluatedAt = new Date(completedAt.getTime() + 90 * 1000);
+      const finalDecidedAt = new Date(evaluatedAt.getTime() + 3 * 60 * 60 * 1000);
+
+      const isWaitingCv = profile.status === ApplicationStatus.SCREENED;
+      const isFinalIv =
+        profile.status === ApplicationStatus.PASSED || profile.status === ApplicationStatus.FAILED;
+
+      const createdApp = await prisma.application.create({
+        data: {
+          jobId: scenario.jobId,
+          candidateId: poolUser.id,
+          cvS3Key: `cvs/${scenario.jobId}/${scenario.slug}-${pIdx + 1}.pdf`,
+          cvFileName: `CV_${poolUser.fullName.replace(/\s+/g, '_')}_${scenario.slug}.pdf`,
+          cvSizeBytes: 185000 + pIdx * 9800,
+          cvMimeType: 'application/pdf',
+          cvText: `${poolUser.fullName} — ${candYears} năm kinh nghiệm (${matchedReq.join(', ')}).`,
+          status: profile.status,
+          aiRecommendation: profile.cvRec,
+          hrDecisionById: isWaitingCv ? null : hrUser.id,
+          hrDecisionAt: isWaitingCv ? null : decidedCvAt,
+          hrNote: profile.hrCvNote ?? null,
+          candidateMessage: profile.candMsg ?? null,
+          createdAt: submittedAt,
+          screeningResult: {
+            create: {
+              totalScore: profile.cvScore,
+              breakdown: {
+                requiredSkills: {
+                  score: Math.round((matchedReq.length / jobMeta.requiredSkills.length) * 100),
+                  weight: 35,
+                  matched: matchedReq,
+                  missing: missingReq,
+                },
+                preferredSkills: {
+                  score: Math.round((matchedPref.length / jobMeta.preferredSkills.length) * 100),
+                  weight: 10,
+                  matched: matchedPref,
+                  missing: missingPref,
+                },
+                experienceYears: {
+                  score: Math.min(100, Math.round((candYears / jobMeta.minYearsExperience) * 100)),
+                  weight: 15,
+                  candidateYears: candYears,
+                  requiredYears: jobMeta.minYearsExperience,
+                },
+                relevance: {
+                  score: profile.cvScore,
+                  weight: 25,
+                  comment: `Mức độ phù hợp với vị trí ${jobMeta.title}.`,
+                },
+                similarity: {
+                  score: Math.max(40, profile.cvScore - 3),
+                  weight: 15,
+                  cosine: Number((0.62 + profile.cvScore / 350).toFixed(3)),
+                },
+                capped: missingReq.length >= 2,
+              },
+              explanation: {
+                summary: `${poolUser.fullName} có ${candYears} năm kinh nghiệm liên quan đến ${matchedReq.join(', ')}.`,
+                strengths: [
+                  {
+                    point: `Nắm vững nhóm kỹ năng ${matchedReq.slice(0, 3).join(', ')}.`,
+                    quote: `${candYears} năm kinh nghiệm thực tế triển khai ${matchedReq.slice(0, 2).join(' & ')}.`,
+                  },
+                ],
+                gaps: missingReq.map((skill) => ({
+                  skill,
+                  note: `CV chưa thể hiện rõ kinh nghiệm với ${skill}.`,
+                })),
+              },
+              timings: {
+                parseCvMs: 420 + pIdx * 20,
+                embedMs: 180 + pIdx * 10,
+                scoreMs: 340 + pIdx * 15,
+                explainMs: 390 + pIdx * 20,
+                totalMs: 1330 + pIdx * 65,
+              },
+              processingDurationMs: 1330 + pIdx * 65,
+            },
+          },
+          statusHistories: {
+            create: [
+              {
+                fromStatus: null,
+                toStatus: ApplicationStatus.SUBMITTED,
+                changedAt: submittedAt,
+              },
+              {
+                fromStatus: ApplicationStatus.SUBMITTED,
+                toStatus: ApplicationStatus.SCREENED,
+                changedAt: screenedAt,
+              },
+              ...(profile.status === ApplicationStatus.REJECTED
+                ? [
+                    {
+                      fromStatus: ApplicationStatus.SCREENED,
+                      toStatus: ApplicationStatus.REJECTED,
+                      changedById: hrUser.id,
+                      reason: profile.hrCvNote,
+                      changedAt: decidedCvAt,
+                    },
+                  ]
+                : []),
+              ...(profile.iv
+                ? [
+                    {
+                      fromStatus: ApplicationStatus.SCREENED,
+                      toStatus: ApplicationStatus.INTERVIEW_INVITED,
+                      changedById: hrUser.id,
+                      reason: profile.hrCvNote,
+                      changedAt: decidedCvAt,
+                    },
+                    {
+                      fromStatus: ApplicationStatus.INTERVIEW_INVITED,
+                      toStatus: ApplicationStatus.EVALUATED,
+                      changedAt: evaluatedAt,
+                    },
+                    ...(isFinalIv
+                      ? [
+                          {
+                            fromStatus: ApplicationStatus.EVALUATED,
+                            toStatus: profile.status,
+                            changedById: hrUser.id,
+                            reason: profile.hrIvNote,
+                            changedAt: finalDecidedAt,
+                          },
+                        ]
+                      : []),
+                  ]
+                : []),
+            ],
+          },
+        },
+      });
+
+      if (profile.iv && profile.ivRec) {
+        await prisma.interview.create({
+          data: {
+            applicationId: createdApp.id,
+            recordingConsentAt: startedAt,
+            startedAt,
+            completedAt,
+            expiresAt: new Date(decidedCvAt.getTime() + 7 * dayMs),
+            transcriptS3Key: `transcripts/demo-${createdApp.id}.txt`,
+            createdAt: decidedCvAt,
+            turns: {
+              create: scenario.questions.map((qItem, idx) => ({
+                orderIndex: idx + 1,
+                question: qItem.q,
+                questionType: qItem.type,
+                targetSkill: qItem.skill,
+                answerText: profile.goodInterview ? qItem.goodA : qItem.weakA,
+                source: AnswerSource.VOICE,
+                transcriptStatus: TurnTranscriptStatus.DONE,
+                transcriptEdited: false,
+                askedAt: new Date(startedAt.getTime() + idx * 3 * 60 * 1000),
+                answeredAt: new Date(startedAt.getTime() + (idx * 3 + 2) * 60 * 1000),
+              })),
+            },
+            result: {
+              create: {
+                technicalScore: profile.iv.tech,
+                communicationScore: profile.iv.comm,
+                relevanceScore: profile.iv.rel,
+                evidenceScore: profile.iv.ev,
+                totalScore: profile.iv.total,
+                feedbackSummary: profile.goodInterview
+                  ? `Ứng viên thể hiện kiến thức thực tế tốt về ${jobMeta.requiredSkills.slice(0, 3).join(', ')}, trả lời có số liệu và ví dụ rõ ràng.`
+                  : `Ứng viên trả lời ở mức cơ bản, còn thiếu chiều sâu kỹ thuật và dẫn chứng cụ thể cho vị trí ${jobMeta.title}.`,
+                evidenceQuotes: {
+                  technical: {
+                    comment: profile.goodInterview ? 'Nắm chắc kiến thức chuyên môn.' : 'Cần củng cố nền tảng chuyên môn.',
+                    quotes: [profile.goodInterview ? scenario.questions[0].goodA : scenario.questions[0].weakA],
+                  },
+                  communication: {
+                    comment: profile.goodInterview ? 'Diễn đạt rõ ràng, có cấu trúc.' : 'Trả lời còn ngắn và rời rạc.',
+                    quotes: [profile.goodInterview ? scenario.questions[1].goodA : scenario.questions[1].weakA],
+                  },
+                  relevance: {
+                    comment: 'Mức độ bám sát yêu cầu vị trí.',
+                    quotes: [profile.goodInterview ? scenario.questions[2].goodA : scenario.questions[2].weakA],
+                  },
+                  evidence: {
+                    comment: profile.goodInterview ? 'Có số liệu/ví dụ thực tế.' : 'Thiếu số liệu chứng minh.',
+                    quotes: [profile.goodInterview ? scenario.questions[0].goodA : scenario.questions[2].weakA],
+                  },
+                },
+                aiRecommendation: profile.ivRec,
+                candidateFeedback: {
+                  strengths: profile.goodInterview
+                    ? ['Trình bày rõ ràng, có dẫn chứng thực tế từ dự án']
+                    : ['Thái độ hợp tác, trả lời đúng trọng tâm câu hỏi cơ bản'],
+                  improvements: profile.goodInterview
+                    ? ['Có thể đào sâu thêm các tình huống edge-case ở quy mô lớn']
+                    : ['Bổ sung số liệu đo lường và quy trình xử lý vấn đề thực tế'],
+                  suggestions: ['Tiếp tục trau dồi các kỹ năng ưu tiên của vị trí'],
+                },
+                decisionById: isFinalIv ? hrUser.id : null,
+                decisionAt: isFinalIv ? finalDecidedAt : null,
+                decisionNote: isFinalIv ? (profile.hrIvNote ?? null) : null,
+                candidateMessage: isFinalIv ? (profile.candMsg ?? null) : null,
+                createdAt: evaluatedAt,
+              },
+            },
+          },
+        });
+      }
+    }
+  }
+
+  console.log('✅ Seeded 8 jobs across fields and 5-6 candidates per job with full 2-round pipeline data.');
 }
 
 main()

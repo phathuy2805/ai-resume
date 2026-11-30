@@ -2210,6 +2210,73 @@
         ]
       }
     },
+    "/api/jobs/stats/overview": {
+      "get": {
+        "description": "Trả tổng số job (đang mở/đã đóng), số liệu tổng hợp toàn bộ hồ sơ và bảng tóm tắt theo từng job.",
+        "operationId": "ApplicationsController_getJobsOverviewStats",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Số liệu thống kê tổng quan và theo từng job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GetJobsOverviewStatsResDto_Output"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu access token hoặc token không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Chỉ HR sở hữu tin tuyển dụng mới được truy cập",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "APPLICATION_FORBIDDEN": {
+                    "summary": "Bạn không có quyền truy cập hồ sơ của tin tuyển dụng này",
+                    "value": {
+                      "statusCode": 403,
+                      "message": "Bạn không có quyền truy cập hồ sơ của tin tuyển dụng này",
+                      "code": "APPLICATION_FORBIDDEN",
+                      "timestamp": "2026-11-18T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Thống kê tổng quan tuyển dụng trên toàn bộ tin tuyển dụng của HR",
+        "tags": [
+          "Applications"
+        ]
+      }
+    },
     "/api/jobs/{jobId}/stats": {
       "get": {
         "description": "Trả số lượng theo trạng thái, phân bố điểm theo khoảng 10, phân bố AI recommendation, tỷ lệ AI đề xuất đạt và tỷ lệ HR đồng ý với AI.",
@@ -6479,6 +6546,275 @@
         ],
         "additionalProperties": false
       },
+      "GetJobsOverviewStatsResDto_Output": {
+        "type": "object",
+        "properties": {
+          "totalJobs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "openJobs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "closedJobs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "overall": {
+            "type": "object",
+            "properties": {
+              "totalApplications": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "byStatus": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "required": [
+                  "SUBMITTED",
+                  "SCREENING",
+                  "SCREENING_FAILED",
+                  "SCREENED",
+                  "SHORTLISTED",
+                  "REJECTED",
+                  "INTERVIEW_INVITED",
+                  "INTERVIEWING",
+                  "EVALUATED",
+                  "PASSED",
+                  "FAILED"
+                ]
+              },
+              "scoreDistribution": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "range": {
+                      "type": "string",
+                      "description": "Khoảng điểm (VD: 0-9, 10-19, ..., 90-100)"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Số lượng hồ sơ trong khoảng điểm"
+                    }
+                  },
+                  "required": [
+                    "range",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "byRecommendation": {
+                "type": "object",
+                "properties": {
+                  "PASS": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "CONSIDER": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "REJECT": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "unrated": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "PASS",
+                  "CONSIDER",
+                  "REJECT",
+                  "unrated"
+                ],
+                "additionalProperties": false
+              },
+              "aiPassRate": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "hrAgreementRate": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "nullable": true
+              },
+              "interviewRubricAverage": {
+                "type": "object",
+                "properties": {
+                  "evaluatedCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "benchmark": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "technical": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "communication": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "relevance": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "evidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "evaluatedCount",
+                  "benchmark",
+                  "technical",
+                  "communication",
+                  "relevance",
+                  "evidence"
+                ],
+                "additionalProperties": false,
+                "nullable": true
+              }
+            },
+            "required": [
+              "totalApplications",
+              "byStatus",
+              "scoreDistribution",
+              "byRecommendation",
+              "aiPassRate",
+              "hrAgreementRate"
+            ],
+            "additionalProperties": false
+          },
+          "byJob": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "jobId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "OPEN",
+                    "CLOSED"
+                  ]
+                },
+                "cvPassThreshold": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "totalApplications": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "pendingReviewCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "approvedCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "rejectedCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "evaluatedCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "passedCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "failedCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "aiPassRate": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "hrAgreementRate": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "jobId",
+                "title",
+                "status",
+                "cvPassThreshold",
+                "totalApplications",
+                "pendingReviewCount",
+                "approvedCount",
+                "rejectedCount",
+                "evaluatedCount",
+                "passedCount",
+                "failedCount",
+                "aiPassRate",
+                "hrAgreementRate"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "totalJobs",
+          "openJobs",
+          "closedJobs",
+          "overall",
+          "byJob"
+        ],
+        "additionalProperties": false
+      },
       "GetJobStatsResDto_Output": {
         "type": "object",
         "properties": {
@@ -6572,6 +6908,51 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1,
+            "nullable": true
+          },
+          "interviewRubricAverage": {
+            "type": "object",
+            "properties": {
+              "evaluatedCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "benchmark": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "technical": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "communication": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "relevance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "evidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "evaluatedCount",
+              "benchmark",
+              "technical",
+              "communication",
+              "relevance",
+              "evidence"
+            ],
+            "additionalProperties": false,
             "nullable": true
           }
         },

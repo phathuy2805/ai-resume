@@ -23,6 +23,7 @@ import {
   ApiGetApplicationDetailDoc,
   ApiGetJobApplicationsDoc,
   ApiGetJobStatsDoc,
+  ApiGetJobsOverviewStatsDoc,
   ApiGetMyApplicationCvUrlDoc,
   ApiGetMyApplicationsDoc,
   ApiRescreenApplicationDoc,
@@ -37,6 +38,7 @@ import {
   GetJobApplicationsQueryDto,
   GetJobApplicationsResDto,
   GetJobStatsResDto,
+  GetJobsOverviewStatsResDto,
   JobApplicationsParamDto,
   MyApplicationResDto,
   RescreenResDto,
@@ -89,6 +91,15 @@ export class ApplicationsController {
     @Query() query: GetJobApplicationsQueryDto,
   ): Promise<GetJobApplicationsResDto> {
     return this.applicationsService.findByJobForHr(hrId, params.jobId, query);
+  }
+
+  @Roles(Role.HR)
+  @Get('jobs/stats/overview')
+  @ApiGetJobsOverviewStatsDoc()
+  async getJobsOverviewStats(
+    @CurrentUser('id') hrId: string,
+  ): Promise<GetJobsOverviewStatsResDto> {
+    return this.applicationsService.getOverviewStats(hrId);
   }
 
   @Roles(Role.HR)

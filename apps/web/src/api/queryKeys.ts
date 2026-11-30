@@ -22,6 +22,7 @@ export const queryKeys = {
         : (['applications', jobId] as const),
     /** Under `byJob(jobId)` so decision/rescreen invalidations refresh the stats page too. */
     stats: (jobId: string) => ['applications', jobId, 'stats'] as const,
+    overviewStats: () => ['applications', 'stats', 'overview'] as const,
     detail: (id: string) => ['application', id] as const,
   },
   // Namespace only; no interview endpoint has been assumed or implemented.

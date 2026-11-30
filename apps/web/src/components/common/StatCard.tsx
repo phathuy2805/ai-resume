@@ -10,7 +10,7 @@ export default function StatCard({
   icon: Icon,
   iconClassName,
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   hint?: ReactNode;
   icon?: LucideIcon;

@@ -1,7 +1,7 @@
 import { apiClient } from '@/lib/axios';
 import type { ApiResponse, PaginatedResponse } from '@/types/api';
-import type { Job, PublicJob, JobsParams, CreateJobRequest, UpdateJobRequest } from '@/types/jobs';
-import type { JobStats } from '@/types/applications';
+import type { JobStats, JobsOverviewStats } from '@/types/applications';
+import type { CreateJobRequest, Job, JobsParams, PublicJob, UpdateJobRequest } from '@/types/jobs';
 import { paginated, unwrap } from './response';
 
 export async function getJobs(
@@ -51,6 +51,13 @@ export async function reopenJob(id: string): Promise<Job> {
     (await apiClient.patch<ApiResponse<Job>>(`/jobs/${encodeURIComponent(id)}/reopen`)).data,
   );
 }
+/** HR-only aggregates across all of their own jobs. */
+export async function getJobsOverviewStats(signal?: AbortSignal): Promise<JobsOverviewStats> {
+  return unwrap(
+    (await apiClient.get<ApiResponse<JobsOverviewStats>>('/jobs/stats/overview', { signal })).data,
+  );
+}
+
 /** HR-only aggregates for one of their own jobs. */
 export async function getJobStats(jobId: string, signal?: AbortSignal): Promise<JobStats> {
   return unwrap(

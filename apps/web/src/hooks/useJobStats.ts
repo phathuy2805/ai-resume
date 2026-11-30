@@ -1,6 +1,19 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { getJobStats } from '@/api/jobs';
+import { getJobsOverviewStats, getJobStats } from '@/api/jobs';
 import { queryKeys } from '@/api/queryKeys';
+
+export function useJobsOverviewStats() {
+  return useQuery({
+    queryKey: queryKeys.applications.overviewStats(),
+    queryFn: ({ signal }) => getJobsOverviewStats(signal),
+    meta: { errorMode: 'local' },
+    refetchInterval: (query) => {
+      const byStatus = query.state.data?.overall.byStatus;
+      if (!byStatus) return false;
+      return byStatus.SUBMITTED + byStatus.SCREENING > 0 ? 5000 : false;
+    },
+  });
+}
 
 export function useJobStats(jobId: string) {
   return useQuery({

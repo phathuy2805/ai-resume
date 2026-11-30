@@ -3,6 +3,7 @@ import {
   AiRecommendation,
   ApplicationStatus,
 } from '../../shared/constants/application-status.enum.js';
+import envConfig from '../../shared/config/env.config.js';
 import type { ApplicationModel } from '../../shared/models/application.model.js';
 import {
   computeInterviewPhase,
@@ -20,6 +21,7 @@ import type {
   DecisionResType,
   GetApplicationDetailResType,
   GetJobStatsResType,
+  GetJobsOverviewStatsResType,
   JobApplicationListItemType,
   MyApplicationResType,
 } from './applications.schema.js';
@@ -112,15 +114,24 @@ export function toApplicationDetailDto(app: HrApplicationDetail): GetApplication
       cvPassThreshold: app.job.cvPassThreshold,
     },
     screeningResult: app.screeningResult
-      ? {
-          totalScore: app.screeningResult.totalScore,
-          breakdown: app.screeningResult.breakdown as unknown as ScoreBreakdown,
-          explanation: app.screeningResult.explanation as unknown as Explanation,
-          timings: app.screeningResult.timings as unknown as ScreeningTimings,
-          processingDurationMs: app.screeningResult.processingDurationMs,
-          createdAt: app.screeningResult.createdAt.toISOString(),
-          updatedAt: app.screeningResult.updatedAt.toISOString(),
-        }
+      ? (() => {
+          const rawTimings = app.screeningResult.timings as unknown as Partial<ScreeningTimings> | null;
+          return {
+            totalScore: app.screeningResult.totalScore,
+            breakdown: app.screeningResult.breakdown as unknown as ScoreBreakdown,
+            explanation: app.screeningResult.explanation as unknown as Explanation,
+            timings: {
+              parseCvMs: rawTimings?.parseCvMs ?? 0,
+              embedMs: rawTimings?.embedMs ?? 0,
+              scoreMs: rawTimings?.scoreMs ?? 0,
+              explainMs: rawTimings?.explainMs ?? 0,
+              totalMs: rawTimings?.totalMs ?? app.screeningResult.processingDurationMs ?? 0,
+            },
+            processingDurationMs: app.screeningResult.processingDurationMs,
+            createdAt: app.screeningResult.createdAt.toISOString(),
+            updatedAt: app.screeningResult.updatedAt.toISOString(),
+          };
+        })()
       : null,
     hrDecisionBy: app.hrDecisionBy ?? null,
     hrDecisionAt: app.hrDecisionAt ? app.hrDecisionAt.toISOString() : null,
@@ -201,6 +212,11 @@ export function toJobStatsDto(rows: JobStatsRow[]): GetJobStatsResType {
   // Chỉ đếm các hồ sơ HR đã chốt và AI đề xuất rõ PASS/REJECT (bỏ qua CONSIDER)
   let hrAndAiDecidedCount = 0;
   let hrAgreedCount = 0;
+  let rubricCount = 0;
+  let techSum = 0;
+  let commSum = 0;
+  let relSum = 0;
+  let evSum = 0;
 
   for (const row of rows) {
     if (row.status in byStatus) {
@@ -241,7 +257,19 @@ export function toJobStatsDto(rows: JobStatsRow[]): GetJobStatsResType {
         hrAgreedCount += 1;
       }
     }
+
+    const ivRes = row.interview?.result;
+    if (ivRes) {
+      rubricCount += 1;
+      techSum += ivRes.technicalScore;
+      commSum += ivRes.communicationScore;
+      relSum += ivRes.relevanceScore;
+      evSum += ivRes.evidenceScore;
+    }
   }
+
+  const avg = (sum: number) =>
+    rubricCount > 0 ? Math.round((sum / rubricCount) * 10) / 10 : 0;
 
   return {
     totalApplications: rows.length,
@@ -251,5 +279,67 @@ export function toJobStatsDto(rows: JobStatsRow[]): GetJobStatsResType {
     aiPassRate: screenedCount > 0 ? Number((byRecommendation.PASS / screenedCount).toFixed(4)) : 0,
     hrAgreementRate:
       hrAndAiDecidedCount > 0 ? Number((hrAgreedCount / hrAndAiDecidedCount).toFixed(4)) : null,
+    interviewRubricAverage:
+      rubricCount > 0
+        ? {
+            evaluatedCount: rubricCount,
+            benchmark: envConfig.INTERVIEW_PASS_THRESHOLD,
+            technical: avg(techSum),
+            communication: avg(commSum),
+            relevance: avg(relSum),
+            evidence: avg(evSum),
+          }
+        : null,
+  };
+}
+
+export function toJobsOverviewStatsDto(
+  jobs: Array<{ id: string; title: string; status: 'OPEN' | 'CLOSED'; cvPassThreshold: number }>,
+  rows: Array<JobStatsRow & { jobId: string }>,
+): GetJobsOverviewStatsResType {
+  const rowsByJob = new Map<string, JobStatsRow[]>();
+  for (const row of rows) {
+    const list = rowsByJob.get(row.jobId);
+    if (list) list.push(row);
+    else rowsByJob.set(row.jobId, [row]);
+  }
+
+  let openJobs = 0;
+  let closedJobs = 0;
+
+  const byJob = jobs.map((job) => {
+    if (job.status === 'OPEN') openJobs += 1;
+    else closedJobs += 1;
+
+    const jobStats = toJobStatsDto(rowsByJob.get(job.id) ?? []);
+    const s = jobStats.byStatus;
+    const approvedCount = Array.from(APPROVED_POST_SCREENING_STATUSES).reduce(
+      (sum, key) => sum + (s[key as ApplicationStatus] ?? 0),
+      0,
+    );
+
+    return {
+      jobId: job.id,
+      title: job.title,
+      status: job.status,
+      cvPassThreshold: job.cvPassThreshold,
+      totalApplications: jobStats.totalApplications,
+      pendingReviewCount: s.SCREENED + s.EVALUATED,
+      approvedCount,
+      rejectedCount: s.REJECTED,
+      evaluatedCount: s.EVALUATED,
+      passedCount: s.PASSED,
+      failedCount: s.FAILED,
+      aiPassRate: jobStats.aiPassRate,
+      hrAgreementRate: jobStats.hrAgreementRate,
+    };
+  });
+
+  return {
+    totalJobs: jobs.length,
+    openJobs,
+    closedJobs,
+    overall: toJobStatsDto(rows),
+    byJob,
   };
 }

@@ -258,6 +258,15 @@ export const ScoreRangeSchema = z.object({
   count: z.number().int().min(0).describe('Số lượng hồ sơ trong khoảng điểm'),
 });
 
+export const InterviewRubricAverageSchema = z.object({
+  evaluatedCount: z.number().int().min(0),
+  benchmark: z.number().min(0).max(100),
+  technical: z.number().min(0).max(100),
+  communication: z.number().min(0).max(100),
+  relevance: z.number().min(0).max(100),
+  evidence: z.number().min(0).max(100),
+});
+
 export const GetJobStatsResSchema = z.object({
   totalApplications: z.number().int().min(0),
   byStatus: z.record(z.enum(ApplicationStatus), z.number().int().min(0)),
@@ -270,6 +279,31 @@ export const GetJobStatsResSchema = z.object({
   }),
   aiPassRate: z.number().min(0).max(1),
   hrAgreementRate: z.number().min(0).max(1).nullable(),
+  interviewRubricAverage: InterviewRubricAverageSchema.nullable().optional(),
+});
+
+export const JobOverviewStatsItemSchema = z.object({
+  jobId: z.uuid(),
+  title: z.string(),
+  status: z.enum(['OPEN', 'CLOSED']),
+  cvPassThreshold: z.number().int().min(0).max(100),
+  totalApplications: z.number().int().min(0),
+  pendingReviewCount: z.number().int().min(0),
+  approvedCount: z.number().int().min(0),
+  rejectedCount: z.number().int().min(0),
+  evaluatedCount: z.number().int().min(0),
+  passedCount: z.number().int().min(0),
+  failedCount: z.number().int().min(0),
+  aiPassRate: z.number().min(0).max(1),
+  hrAgreementRate: z.number().min(0).max(1).nullable(),
+});
+
+export const GetJobsOverviewStatsResSchema = z.object({
+  totalJobs: z.number().int().min(0),
+  openJobs: z.number().int().min(0),
+  closedJobs: z.number().int().min(0),
+  overall: GetJobStatsResSchema,
+  byJob: z.array(JobOverviewStatsItemSchema),
 });
 
 export const GetApplicationCvUrlResSchema = z.object({
@@ -291,4 +325,5 @@ export type GetApplicationDetailResType = z.infer<typeof GetApplicationDetailRes
 export type DecisionResType = z.infer<typeof DecisionResSchema>;
 export type RescreenResType = z.infer<typeof RescreenResSchema>;
 export type GetJobStatsResType = z.infer<typeof GetJobStatsResSchema>;
+export type GetJobsOverviewStatsResType = z.infer<typeof GetJobsOverviewStatsResSchema>;
 export type GetApplicationCvUrlResType = z.infer<typeof GetApplicationCvUrlResSchema>;

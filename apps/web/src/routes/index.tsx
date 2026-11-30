@@ -20,7 +20,7 @@ import HRCreateJobPage from '@/pages/hr/HRCreateJobPage';
 import HREditJobPage from '@/pages/hr/HREditJobPage';
 import HRJobDetailPage from '@/pages/hr/HRJobDetailPage';
 import HRJobsPage from '@/pages/hr/HRJobsPage';
-import HRStatsPage from '@/pages/hr/HRStatsPage';
+import HRStatsPage, { HRJobStatsDetailPage } from '@/pages/hr/HRStatsPage';
 import { GuestRoute, ProtectedRoute } from './guards';
 
 export const router = createBrowserRouter([
@@ -59,6 +59,7 @@ export const router = createBrowserRouter([
           { path: 'jobs/:jobId/candidates', element: <HRCandidatesPage /> },
           { path: 'applications/:id', element: <HRApplicationDetailPage /> },
           { path: 'stats', element: <HRStatsPage /> },
+          { path: 'stats/:jobId', element: <HRJobStatsDetailPage /> },
           { path: 'company', element: <HRCompanySettingsPage /> },
           { path: 'account', element: <ProfilePage /> },
           { path: 'jobs/new', element: <HRCreateJobPage /> },

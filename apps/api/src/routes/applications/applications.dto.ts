@@ -9,6 +9,7 @@ import {
   GetJobApplicationsQuerySchema,
   GetJobApplicationsResSchema,
   GetJobStatsResSchema,
+  GetJobsOverviewStatsResSchema,
   JobApplicationsParamSchema,
   MyApplicationResSchema,
   RescreenResSchema,
@@ -29,4 +30,5 @@ export class DecisionBodyDto extends createZodDto(DecisionBodySchema) {}
 export class DecisionResDto extends createZodDto(DecisionResSchema) {}
 export class RescreenResDto extends createZodDto(RescreenResSchema) {}
 export class GetJobStatsResDto extends createZodDto(GetJobStatsResSchema) {}
+export class GetJobsOverviewStatsResDto extends createZodDto(GetJobsOverviewStatsResSchema) {}
 export class GetApplicationCvUrlResDto extends createZodDto(GetApplicationCvUrlResSchema) {}

@@ -197,4 +197,38 @@ export interface JobStats {
   aiPassRate: number;
   /** Tỷ lệ HR đồng ý với AI (chỉ tính PASS/REJECT đã có quyết định), dạng 0–1; null khi chưa có. */
   hrAgreementRate: number | null;
+  /** Điểm trung bình 4 tiêu chí rubric phỏng vấn AI so với chuẩn tối thiểu JD (0–100). */
+  interviewRubricAverage?: {
+    evaluatedCount: number;
+    benchmark: number;
+    technical: number;
+    communication: number;
+    relevance: number;
+    evidence: number;
+  } | null;
+}
+
+export interface JobOverviewStatsItem {
+  jobId: string;
+  title: string;
+  status: 'OPEN' | 'CLOSED';
+  cvPassThreshold: number;
+  totalApplications: number;
+  pendingReviewCount: number;
+  approvedCount: number;
+  rejectedCount: number;
+  evaluatedCount: number;
+  passedCount: number;
+  failedCount: number;
+  aiPassRate: number;
+  hrAgreementRate: number | null;
+}
+
+/** GET /jobs/stats/overview — tổng quan tuyển dụng toàn bộ job của HR. */
+export interface JobsOverviewStats {
+  totalJobs: number;
+  openJobs: number;
+  closedJobs: number;
+  overall: JobStats;
+  byJob: JobOverviewStatsItem[];
 }

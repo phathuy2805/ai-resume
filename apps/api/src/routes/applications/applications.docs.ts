@@ -23,6 +23,7 @@ import {
   GetApplicationDetailResDto,
   GetJobApplicationsResDto,
   GetJobStatsResDto,
+  GetJobsOverviewStatsResDto,
   MyApplicationResDto,
   RescreenResDto,
 } from './applications.dto.js';
@@ -311,6 +312,23 @@ export const ApiGetJobStatsDoc = () =>
       description: 'Không tìm thấy tin tuyển dụng',
       examples: exampleOf(JobNotFoundForHrException),
     }),
+  );
+
+export const ApiGetJobsOverviewStatsDoc = () =>
+  applyDecorators(
+    ApiBearerAuth('JWT-auth'),
+    ApiOperation({
+      summary: 'Thống kê tổng quan tuyển dụng trên toàn bộ tin tuyển dụng của HR',
+      description:
+        'Trả tổng số job (đang mở/đã đóng), số liệu tổng hợp toàn bộ hồ sơ và bảng tóm tắt theo từng job.',
+    }),
+    ZodResponse({
+      status: HttpStatus.OK,
+      description: 'Số liệu thống kê tổng quan và theo từng job',
+      type: GetJobsOverviewStatsResDto,
+    }) as MethodDecorator,
+    UNAUTHORIZED,
+    HR_ONLY,
   );
 
 export const ApiGetApplicationCvUrlDoc = () =>
