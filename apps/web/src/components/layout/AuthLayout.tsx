@@ -1,10 +1,10 @@
-import { Building2, MapPin, Users } from 'lucide-react';
-import { Link, Outlet } from 'react-router-dom';
 import ScreeningPreview from '@/components/auth/ScreeningPreview';
 import CompanyLogo from '@/components/common/CompanyLogo';
 import { useCompany } from '@/hooks/useCompany';
 import { companyCity, companyDisplayName } from '@/lib/company';
 import type { Company } from '@/types/company';
+import { Building2, MapPin, Users } from 'lucide-react';
+import { Link, Outlet } from 'react-router-dom';
 
 const FALLBACK_NAME = 'HireFlow';
 const FALLBACK_TAGLINE = 'Sàng lọc hồ sơ thông minh và minh bạch với AI';
@@ -46,20 +46,12 @@ function CompanyFacts({ company }: { company: Company }) {
   );
 }
 
-/*
- * Giữ đúng bố cục trang Đăng nhập / Đăng ký gốc (cột thương hiệu + thẻ minh hoạ + 3 bước),
- * đồng bộ bảng màu xanh lá trầm / glass sage-mint và font Be Vietnam Pro của dự án.
- * Co giãn theo chiều cao màn hình (laptop thường chỉ ~700-800px):
- *  - < 900px: ẩn quy trình 3 bước, giữ minh hoạ.
- *  - < 620px: ẩn luôn minh hoạ.
- */
 function BrandPanel() {
   const { data: company, isPending } = useCompany();
   const displayName = company ? companyDisplayName(company) : FALLBACK_NAME;
 
   return (
     <aside className="relative hidden overflow-hidden border-r border-emerald-700/25 bg-gradient-to-br from-[#1E5B47] via-[#246B54] to-[#2E7D63] text-white lg:flex lg:flex-col lg:px-10 lg:py-9 xl:px-14 xl:py-10">
-      {/* Nền: các mảng ánh sáng xanh lá tươi dịu + lưới chấm mờ */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-emerald-300/25 blur-3xl"
@@ -73,7 +65,6 @@ function BrandPanel() {
         className="pointer-events-none absolute inset-0 opacity-60 [background-image:radial-gradient(rgb(255_255_255/0.15)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_center,black_35%,transparent_80%)]"
       />
 
-      {/* Header */}
       <Link
         to="/"
         className="relative inline-flex w-fit items-center gap-3 transition-opacity hover:opacity-90"
@@ -84,7 +75,7 @@ function BrandPanel() {
           <CompanyLogo
             name={displayName}
             logoUrl={company?.logoUrl}
-            className="h-10 w-10 bg-white font-display text-sm text-[#1E5B47] shadow-lg shadow-emerald-950/20"
+            className="h-10 w-25 font-display text-sm text-[#1E5B47] shadow-lg shadow-emerald-950/20"
           />
         )}
         <p className="font-display text-sm">
@@ -95,7 +86,6 @@ function BrandPanel() {
       </Link>
 
       <div className="relative flex flex-1 flex-col justify-center gap-10 py-8">
-        {/* Giới thiệu */}
         <div>
           {isPending ? (
             <div className="space-y-3" aria-busy="true">

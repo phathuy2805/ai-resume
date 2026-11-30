@@ -81,21 +81,19 @@ const SEED_JOBS = [
   },
 ];
 
-// Doanh nghiệp giả lập (tên, domain .example, số điện thoại đều là dữ liệu fake)
 const SEED_COMPANY = {
-  name: 'Công ty Cổ phần Công nghệ Lumora',
-  shortName: 'Lumora Tech',
+  name: 'Công ty Rik Tech',
+  shortName: 'Rik Tech',
   tagline: 'Kiến tạo sản phẩm số cho hàng triệu người dùng Việt',
-  // Không seed logo (logoS3Key): HR tải lên qua POST /company/logo, seed lại cũng không ghi đè.
   industry: 'Phần mềm / Công nghệ thông tin',
   companySize: '200-500 nhân viên',
   foundedYear: 2016,
-  address: 'Tầng 12, Toà nhà Lumora, Khu Công nghệ cao, TP. Thủ Đức, TP. Hồ Chí Minh',
-  website: 'https://lumora.example',
-  contactEmail: 'tuyendung@lumora.example',
+  address: 'Tầng 12, Toà nhà Rik Tech, Khu Công nghệ cao, TP. Thủ Đức, TP. Hồ Chí Minh',
+  website: 'https://riktech.example',
+  contactEmail: 'tuyendung@riktech.example',
   phone: '(028) 3800 0000',
   description:
-    'Lumora Tech là công ty công nghệ phát triển các nền tảng thương mại điện tử, thanh toán số và phân tích dữ liệu cho doanh nghiệp vừa và nhỏ. Với đội ngũ hơn 300 kỹ sư, chuyên gia dữ liệu và marketing, chúng tôi vận hành các sản phẩm phục vụ hơn 2 triệu người dùng mỗi tháng trên toàn quốc.',
+    'Rik Tech là công ty công nghệ phát triển các nền tảng thương mại điện tử, thanh toán số và phân tích dữ liệu cho doanh nghiệp vừa và nhỏ. Với đội ngũ hơn 300 kỹ sư, chuyên gia dữ liệu và marketing, chúng tôi vận hành các sản phẩm phục vụ hơn 2 triệu người dùng mỗi tháng trên toàn quốc.',
   culture:
     'Chúng tôi đề cao tinh thần chủ động, minh bạch và học hỏi liên tục. Mỗi thành viên được trao quyền ra quyết định trong phạm vi công việc, được khuyến khích chia sẻ kiến thức qua các buổi Tech Talk hằng tuần và được đánh giá dựa trên kết quả thay vì thời gian ngồi văn phòng.',
   benefits: [
@@ -291,8 +289,7 @@ async function main() {
           strengths: [
             {
               point: 'Thành thạo NestJS, TypeScript, PostgreSQL và có 4 năm kinh nghiệm Backend.',
-              quote:
-                '4 năm kinh nghiệm NodeJS, NestJS, TypeScript, PostgreSQL, RESTful API',
+              quote: '4 năm kinh nghiệm NodeJS, NestJS, TypeScript, PostgreSQL, RESTful API',
             },
           ],
           gaps: [
