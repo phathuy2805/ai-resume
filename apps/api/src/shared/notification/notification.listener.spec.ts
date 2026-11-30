@@ -97,43 +97,22 @@ describe('NotificationListener', () => {
     expect(sent.text).toContain('chưa phù hợp');
   });
 
-  it('sends PASSED email congratulating candidate with feedback link', async () => {
-    await listener.handleApplicationStatusChanged({
-      applicationId: APP_ID,
-      jobId: JOB_ID,
-      fromStatus: ApplicationStatus.EVALUATED,
-      toStatus: ApplicationStatus.PASSED,
-      actorId: HR_ID,
-      candidateMessage: 'HR sẽ gọi điện trao đổi offer trong tuần này.',
-    });
+  it.each([ApplicationStatus.PASSED, ApplicationStatus.FAILED])(
+    'does not send final interview pass/fail email for %s so candidate views results on web',
+    async (status) => {
+      await listener.handleApplicationStatusChanged({
+        applicationId: APP_ID,
+        jobId: JOB_ID,
+        fromStatus: ApplicationStatus.EVALUATED,
+        toStatus: status,
+        actorId: HR_ID,
+        candidateMessage: 'Lời nhắn hiển thị trên trang kết quả.',
+      });
 
-    expect(mailService.sendEmail).toHaveBeenCalledTimes(1);
-    const sent = mailService.sendEmail.mock.calls[0][0] as SendEmailPayload;
-    const expectedOrigin = envConfig.FRONTEND_ORIGIN.replace(/\/+$/, '');
-
-    expect(sent.subject).toContain('Chúc mừng');
-    expect(sent.html).toContain(`${expectedOrigin}/candidate/applications/${APP_ID}/feedback`);
-    expect(sent.text).toContain('liên hệ');
-    expect(sent.text).toContain('HR sẽ gọi điện trao đổi offer trong tuần này.');
-  });
-
-  it('sends FAILED email thanking candidate with feedback link', async () => {
-    await listener.handleApplicationStatusChanged({
-      applicationId: APP_ID,
-      jobId: JOB_ID,
-      fromStatus: ApplicationStatus.EVALUATED,
-      toStatus: ApplicationStatus.FAILED,
-      actorId: HR_ID,
-    });
-
-    expect(mailService.sendEmail).toHaveBeenCalledTimes(1);
-    const sent = mailService.sendEmail.mock.calls[0][0] as SendEmailPayload;
-    const expectedOrigin = envConfig.FRONTEND_ORIGIN.replace(/\/+$/, '');
-
-    expect(sent.subject).toContain('Kết quả vòng phỏng vấn sơ bộ');
-    expect(sent.html).toContain(`${expectedOrigin}/candidate/applications/${APP_ID}/feedback`);
-    expect(sent.text).toContain('chưa đạt');
-  });
+      expect(repo.findApplicationById).not.toHaveBeenCalled();
+      expect(mailService.sendEmail).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     ApplicationStatus.SUBMITTED,

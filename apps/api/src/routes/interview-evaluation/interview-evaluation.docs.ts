@@ -100,8 +100,8 @@ export const ApiDecideInterviewDoc = () =>
       summary: 'HR ra quyết định Đạt/Không đạt vòng phỏng vấn sơ bộ',
       description: [
         'Chỉ nhận khi hồ sơ đang ở trạng thái EVALUATED và chưa có quyết định cuối.',
-        'Quyết định là cuối cùng, không hoàn tác: PASS chuyển sang PASSED, FAIL chuyển sang FAILED và phát sự kiện application.status_changed để gửi email cho ứng viên.',
-        'note là ghi chú nội bộ (không gửi ứng viên); candidateMessage là lời nhắn tùy chọn tối đa 500 ký tự hiển thị tại trang phản hồi và email.',
+        'Quyết định là cuối cùng, không hoàn tác: PASS chuyển sang PASSED, FAIL chuyển sang FAILED. Kết quả cuối và phản hồi hiển thị trực tiếp trên trang web cho ứng viên (không gửi kết quả Đạt/Không đạt qua email).',
+        'note là ghi chú nội bộ (không gửi ứng viên); candidateMessage là lời nhắn tùy chọn tối đa 500 ký tự hiển thị tại trang phản hồi.',
       ].join('\n\n'),
     }),
     ApiParam({
@@ -169,11 +169,11 @@ export const ApiGetCandidateFeedbackDoc = () =>
   applyDecorators(
     ApiBearerAuth('JWT-auth'),
     ApiOperation({
-      summary: 'Ứng viên xem phản hồi sau quyết định của HR (vòng CV bị loại hoặc vòng phỏng vấn)',
+      summary: 'Ứng viên xem chi tiết kết quả và phản hồi sau quyết định của HR (vòng CV và vòng phỏng vấn)',
       description: [
-        'Dùng chung cho 2 vòng: PASSED/FAILED trả stage=INTERVIEW; REJECTED trả stage=CV.',
+        'Dùng chung cho cả 2 vòng: PASSED/FAILED trả stage=INTERVIEW; INTERVIEW_INVITED (đậu vòng CV) trả stage=CV, result=APPROVED kèm interviewId; REJECTED (rớt vòng CV) trả stage=CV, result=REJECTED.',
         'feedback = null nghĩa là phản hồi đang được chuẩn bị. Không bao giờ trả điểm số, đề xuất AI, ngưỡng điểm hay ghi chú nội bộ.',
-        'Các trạng thái chưa có kết quả cuối chỉ trả { status }.',
+        'Các trạng thái chưa có quyết định (như SCREENED, EVALUATED) chỉ trả { status }.',
       ].join('\n\n'),
     }),
     ApiParam({

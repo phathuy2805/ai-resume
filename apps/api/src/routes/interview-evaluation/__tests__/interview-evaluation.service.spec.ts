@@ -462,17 +462,84 @@ describe('InterviewEvaluationService', () => {
       });
     });
 
-    it('chỉ trả { status } khi HR chưa quyết định (EVALUATED / INTERVIEWING)', async () => {
-      repo.findCandidateFeedbackApplication.mockResolvedValue({
+    it('trả stage=CV, result=APPROVED với lời nhắn HR, điểm nổi bật không lộ điểm và interviewId khi đậu vòng CV (INTERVIEW_INVITED)', async () => {
+      const expiresAt = new Date('2026-12-07T09:00:00.000Z');
+      repo.findCandidateFeedbackApplication.mockResolvedValueOnce({
+        id: APPLICATION_ID,
+        candidateId: CANDIDATE_ID,
+        status: ApplicationStatus.INTERVIEW_INVITED,
+        candidateMessage: 'Chúc mừng bạn đã vượt qua vòng hồ sơ!',
+        candidateFeedback: null,
+        job: { title: 'Backend Engineer' },
+        screeningResult: {
+          breakdown: {
+            requiredSkills: { score: 85, weight: 35, matched: ['NestJS', 'TypeScript'], missing: [] },
+            preferredSkills: { score: 50, weight: 10, matched: ['Docker'], missing: ['Redis'] },
+            experienceYears: { score: 100, weight: 15, candidateYears: 3, requiredYears: 2 },
+            relevance: { score: 85, weight: 25, comment: 'Phù hợp tốt' },
+            similarity: { score: 80, weight: 15, cosine: 0.85 },
+            capped: false,
+          },
+          explanation: {
+            strengths: [
+              { point: 'Kinh nghiệm vững với NestJS và TypeScript', quote: '3 năm NestJS' },
+              { point: 'Đạt 85 điểm vượt ngưỡng PASS', quote: null },
+            ],
+            gaps: [],
+            summary: 'Đạt 85/100 điểm (PASS).',
+          },
+        },
+        interview: {
+          id: INTERVIEW_ID,
+          createdAt: new Date('2026-11-30T09:00:00.000Z'),
+          expiresAt,
+          result: null,
+        },
+      });
+
+      const res = await service.getCandidateFeedback(CANDIDATE_ID, APPLICATION_ID);
+
+      expect(res.status).toBe(ApplicationStatus.INTERVIEW_INVITED);
+      expect(res.stage).toBe('CV');
+      expect(res.result).toBe('APPROVED');
+      expect(res.candidateMessage).toBe('Chúc mừng bạn đã vượt qua vòng hồ sơ!');
+      expect(res.interviewId).toBe(INTERVIEW_ID);
+      expect(res.interviewExpiresAt).toBe(expiresAt.toISOString());
+      expect(res.feedback?.strengths).toEqual(['Kinh nghiệm vững với NestJS và TypeScript']);
+      expect(res.feedback?.improvements.join(' ')).toContain('Redis');
+      expect(res.feedback?.suggestions.length).toBeGreaterThan(0);
+
+      const combined = JSON.stringify(res.feedback);
+      expect(combined).not.toMatch(/85|ngưỡng|PASS|REJECT|CONSIDER/);
+      expect(res).not.toHaveProperty('totalScore');
+      expect(res).not.toHaveProperty('aiRecommendation');
+      expect(res).not.toHaveProperty('hrNote');
+    });
+
+    it('chỉ trả { status } khi HR chưa quyết định (SCREENED / EVALUATED)', async () => {
+      repo.findCandidateFeedbackApplication.mockResolvedValueOnce({
+        id: APPLICATION_ID,
+        candidateId: CANDIDATE_ID,
+        status: ApplicationStatus.SCREENED,
+        candidateMessage: null,
+        candidateFeedback: null,
+        job: { title: 'Backend Engineer' },
+        screeningResult: null,
+        interview: null,
+      });
+
+      const screened = await service.getCandidateFeedback(CANDIDATE_ID, APPLICATION_ID);
+      expect(screened).toEqual({ status: ApplicationStatus.SCREENED });
+
+      repo.findCandidateFeedbackApplication.mockResolvedValueOnce({
         id: APPLICATION_ID,
         candidateId: CANDIDATE_ID,
         status: ApplicationStatus.EVALUATED,
         interview: { id: INTERVIEW_ID, result: null },
       });
 
-      const res = await service.getCandidateFeedback(CANDIDATE_ID, APPLICATION_ID);
-
-      expect(res).toEqual({ status: ApplicationStatus.EVALUATED });
+      const evaluated = await service.getCandidateFeedback(CANDIDATE_ID, APPLICATION_ID);
+      expect(evaluated).toEqual({ status: ApplicationStatus.EVALUATED });
     });
 
     it('chặn ứng viên khác xem phản hồi với 403', async () => {

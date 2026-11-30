@@ -8,9 +8,7 @@ import {
 import { ApplicationStatus } from '../constants/application-status.enum.js';
 import {
   buildCvRejectedEmail,
-  buildInterviewFailedEmail,
   buildInterviewInvitedEmail,
-  buildInterviewPassedEmail,
   buildInterviewSubmittedEmail,
 } from './email-templates.js';
 import { MailService } from './mail.service.js';
@@ -146,22 +144,6 @@ export class NotificationListener {
 
       case ApplicationStatus.REJECTED:
         return buildCvRejectedEmail({
-          candidateName: application.candidate.fullName,
-          jobTitle: application.job.title,
-          feedbackUrl,
-          candidateMessage,
-        });
-
-      case ApplicationStatus.PASSED:
-        return buildInterviewPassedEmail({
-          candidateName: application.candidate.fullName,
-          jobTitle: application.job.title,
-          feedbackUrl,
-          candidateMessage,
-        });
-
-      case ApplicationStatus.FAILED:
-        return buildInterviewFailedEmail({
           candidateName: application.candidate.fullName,
           jobTitle: application.job.title,
           feedbackUrl,
