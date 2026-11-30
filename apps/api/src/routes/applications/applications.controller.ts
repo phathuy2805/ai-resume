@@ -23,6 +23,7 @@ import {
   ApiGetApplicationDetailDoc,
   ApiGetJobApplicationsDoc,
   ApiGetJobStatsDoc,
+  ApiGetMyApplicationCvUrlDoc,
   ApiGetMyApplicationsDoc,
   ApiRescreenApplicationDoc,
 } from './applications.docs.js';
@@ -67,6 +68,16 @@ export class ApplicationsController {
   @ApiGetMyApplicationsDoc()
   async getMyApplications(@CurrentUser('id') candidateId: string): Promise<MyApplicationResDto[]> {
     return this.applicationsService.findMine(candidateId);
+  }
+
+  @Roles(Role.CANDIDATE)
+  @Get('me/applications/:id/cv-url')
+  @ApiGetMyApplicationCvUrlDoc()
+  async getMyApplicationCvUrl(
+    @CurrentUser('id') candidateId: string,
+    @Param() params: ApplicationIdParamDto,
+  ): Promise<GetApplicationCvUrlResDto> {
+    return this.applicationsService.getMyCvSignedUrl(candidateId, params.id);
   }
 
   @Roles(Role.HR)

@@ -27,7 +27,9 @@ import {
   useDecideInterview,
   useReEvaluateInterview,
 } from '@/hooks/useInterviewEvaluation';
+import { toApiError } from '@/lib/apiError';
 import { formatDateTime } from '@/lib/format';
+import type { ApplicationStatus } from '@/types/applications';
 import type {
   ApplicationInterview,
   InterviewDecisionPayload,
@@ -143,7 +145,8 @@ function InterviewDecisionDialog({
             Xác nhận {decision === 'PASS' ? 'Đạt' : 'Không đạt'} vòng phỏng vấn
           </AlertDialogTitle>
           <AlertDialogDescription>
-            Quyết định không thể hoàn tác và hệ thống sẽ gửi email cho ứng viên.
+            Quyết định không thể hoàn tác. Kết quả và phản hồi sẽ hiển thị trực tiếp trên trang Hồ
+            sơ của ứng viên (hệ thống không gửi kết quả Đạt/Không đạt qua email).
           </AlertDialogDescription>
         </AlertDialogHeader>
         {hasMismatch && (
@@ -199,12 +202,23 @@ function InterviewDecisionDialog({
   );
 }
 
+const PRE_INTERVIEW_STATUSES = new Set<ApplicationStatus>([
+  'SUBMITTED',
+  'SCREENING',
+  'SCREENING_FAILED',
+  'SCREENED',
+  'SHORTLISTED',
+  'REJECTED',
+]);
+
 export default function HRInterviewPanel({
   applicationId,
   jobId,
+  applicationStatus,
 }: {
   applicationId: string;
   jobId: string;
+  applicationStatus?: ApplicationStatus;
 }) {
   const query = useApplicationInterview(applicationId);
   const decideMutation = useDecideInterview(applicationId, jobId);
@@ -235,6 +249,32 @@ export default function HRInterviewPanel({
     );
   }
   if (query.isError || !query.data) {
+    const apiError = query.error ? toApiError(query.error) : null;
+    const isNotInterviewStageYet =
+      apiError?.status === 404 ||
+      apiError?.code === 'INTERVIEW_NOT_FOUND' ||
+      (applicationStatus !== undefined && PRE_INTERVIEW_STATUSES.has(applicationStatus));
+
+    if (isNotInterviewStageYet) {
+      return (
+        <Card className="flex flex-col items-center gap-3 p-10 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-secondary/50 text-muted-foreground">
+            <Clock3 className="h-6 w-6" />
+          </span>
+          <div className="space-y-1">
+            <h2 className="font-display text-base font-semibold text-foreground">
+              Chưa tới giai đoạn phỏng vấn
+            </h2>
+            <p className="max-w-md text-sm text-muted-foreground">
+              {applicationStatus === 'REJECTED'
+                ? 'Hồ sơ này đã bị loại ở vòng xét duyệt CV nên không có phiên phỏng vấn AI.'
+                : 'Hồ sơ hiện đang ở vòng xét duyệt CV. Sau khi bạn duyệt hồ sơ, phiên phỏng vấn AI sẽ được tạo và hiển thị tại đây.'}
+            </p>
+          </div>
+        </Card>
+      );
+    }
+
     return (
       <Card className="flex flex-col items-center gap-3 p-8 text-center">
         <AlertCircle className="h-8 w-8 text-destructive" />
@@ -382,6 +422,11 @@ export default function HRInterviewPanel({
               {result.decisionNote && (
                 <p className="rounded-md bg-slate-50 p-3 whitespace-pre-wrap">
                   Ghi chú nội bộ: {result.decisionNote}
+                </p>
+              )}
+              {result.candidateMessage && (
+                <p className="rounded-md border border-emerald-200/80 bg-emerald-50/60 p-3 whitespace-pre-wrap">
+                  Lời nhắn hiển thị cho ứng viên: {result.candidateMessage}
                 </p>
               )}
             </div>

@@ -12,7 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { forgotPassword, resetPassword } from '@/api/auth';
 import { AuthFormError, AuthPageHeader } from '@/components/auth/AuthPageHeader';
@@ -324,9 +324,22 @@ function ResetPasswordStep({ email, onChangeEmail }: { email: string; onChangeEm
  * POST /auth/reset-password với email + mã + mật khẩu mới. BE luôn trả cùng một
  * thông báo ở bước 1 để không lộ email nào đã đăng ký.
  */
+function readSavedAuthEmail(): string {
+  try {
+    return sessionStorage.getItem('hireflow:last_auth_email')?.trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export default function ForgotPasswordPage() {
+  const location = useLocation();
+  const stateEmail =
+    typeof (location.state as { email?: unknown } | null)?.email === 'string'
+      ? ((location.state as { email: string }).email).trim()
+      : '';
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [lastEmail, setLastEmail] = useState('');
+  const [lastEmail, setLastEmail] = useState(() => stateEmail || readSavedAuthEmail());
 
   if (sentTo) {
     return (

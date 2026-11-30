@@ -1,22 +1,34 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
-import { FileUp, Loader2, CircleCheck, X } from 'lucide-react';
+import { getMyApplicationCvUrl } from '@/api/applications';
+import { queryKeys } from '@/api/queryKeys';
+import QueryError from '@/components/common/QueryError';
 import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import QueryError from '@/components/common/QueryError';
+import { useApplyJob } from '@/hooks/useApplyJob';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useMyApplications } from '@/hooks/useMyApplications';
-import { useApplyJob } from '@/hooks/useApplyJob';
-import { queryKeys } from '@/api/queryKeys';
-import { validateCv } from '@/lib/cvValidation';
+import { toApiError } from '@/lib/apiError';
 import { applicationFailure } from '@/lib/applicationErrors';
-import { candidateLoginUrl } from '@/lib/loginRedirect';
+import { validateCv } from '@/lib/cvValidation';
 import { formatFileSize } from '@/lib/format';
+import { candidateLoginUrl } from '@/lib/loginRedirect';
 import { cn } from '@/lib/utils';
 import type { PublicJob as Job } from '@/types/jobs';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowRight,
+  CircleCheck,
+  ExternalLink,
+  FileText,
+  FileUp,
+  Loader2,
+  Lock,
+  X,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { toast } from 'sonner';
 
 export default function ApplyCard({ job }: { job: Job }) {
   const session = useCurrentUser();
@@ -35,6 +47,8 @@ export default function ApplyCard({ job }: { job: Job }) {
   const [duplicate, setDuplicate] = useState(false);
   const [closed, setClosed] = useState(false);
   const [needsCheck, setNeedsCheck] = useState(false);
+  const [openingCv, setOpeningCv] = useState(false);
+
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -42,9 +56,12 @@ export default function ApplyCard({ job }: { job: Job }) {
       request.current?.abort();
     };
   }, []);
-  const applied =
-    duplicate || mutation.isSuccess || applications.data?.some((app) => app.job.id === job.id);
+
+  const submittedApp =
+    mutation.data ?? applications.data?.find((app) => app.job.id === job.id) ?? null;
+  const applied = duplicate || mutation.isSuccess || Boolean(submittedApp);
   const busy = mutation.isPending;
+
   const pick = (files: FileList | File[]) => {
     if (request.current || !files.length) return;
     if (files.length !== 1) {
@@ -57,6 +74,7 @@ export default function ApplyCard({ job }: { job: Job }) {
     setFile(problem ? null : selected);
     setError(problem);
   };
+
   const submit = async () => {
     if (
       request.current ||
@@ -110,6 +128,7 @@ export default function ApplyCard({ job }: { job: Job }) {
       request.current = null;
     }
   };
+
   const recheck = async () => {
     const result = await applications.refetch();
     if (!mounted.current) return;
@@ -124,50 +143,154 @@ export default function ApplyCard({ job }: { job: Job }) {
         : 'Chưa ghi nhận hồ sơ cho vị trí này. Bạn có thể thử nộp lại.',
     );
   };
+
+  const handleOpenSubmittedCv = async () => {
+    if (!submittedApp || openingCv) return;
+    try {
+      setOpeningCv(true);
+      const res = await getMyApplicationCvUrl(submittedApp.id);
+      if (res?.url) {
+        window.open(res.url, '_blank', 'noopener,noreferrer');
+      } else {
+        toast.error('Không tìm thấy liên kết xem CV');
+      }
+    } catch (cause) {
+      toast.error(toApiError(cause).message || 'Không thể mở CV đã nộp');
+    } finally {
+      if (mounted.current) setOpeningCv(false);
+    }
+  };
+
   let content;
-  if (applied)
+  if (applied) {
     content = (
-      <div className="space-y-3 text-center">
-        <CircleCheck className="mx-auto h-10 w-10 text-green-600" />
-        <p className="font-semibold">Bạn đã nộp hồ sơ cho vị trí này</p>
-        <Button disabled className="w-full">
-          Đã nộp
-        </Button>
-        <Link className="block text-primary underline" to="/candidate/applications">
-          Xem hồ sơ của tôi
-        </Link>
+      <div className="space-y-4">
+        <div className="flex items-start gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-4">
+          <CircleCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-display text-sm font-semibold text-foreground">
+              Bạn đã nộp hồ sơ cho vị trí này
+            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Hệ thống đang tiếp nhận và xử lý hồ sơ. Bạn có thể theo dõi tiến độ trong mục Hồ sơ
+              của tôi.
+            </p>
+          </div>
+        </div>
+
+        {submittedApp && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/35 p-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-white text-rose-600">
+                <FileText className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-foreground">
+                  {submittedApp.cvFileName}
+                </p>
+                <p className="text-[11px] tabular-nums text-muted-foreground">
+                  {formatFileSize(submittedApp.cvSizeBytes)}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={openingCv}
+              onClick={() => void handleOpenSubmittedCv()}
+              className="h-8 shrink-0 gap-1.5 bg-white text-xs"
+            >
+              {openingCv ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Đang mở…
+                </>
+              ) : (
+                <>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Xem CV đã nộp
+                </>
+              )}
+            </Button>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2 pt-1">
+          <Button disabled variant="secondary" className="w-full">
+            Đã nộp
+          </Button>
+          <Link
+            to="/candidate/applications"
+            className={buttonVariants({
+              variant: 'outline',
+              className: 'w-full justify-center gap-1.5 bg-white',
+            })}
+          >
+            Xem hồ sơ của tôi
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
       </div>
     );
-  else if (closed || job.status === 'CLOSED')
-    content = <p role="status">Vị trí này đã ngừng nhận hồ sơ.</p>;
-  else if (session.isLoading) content = <p role="status">Đang kiểm tra phiên đăng nhập…</p>;
-  else if (session.error)
+  } else if (closed || job.status === 'CLOSED') {
+    content = (
+      <div className="rounded-xl border border-border bg-secondary/35 p-4 text-sm text-muted-foreground">
+        <p role="status">Vị trí này đã ngừng nhận hồ sơ.</p>
+      </div>
+    );
+  } else if (session.isLoading) {
+    content = (
+      <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <p role="status">Đang kiểm tra phiên đăng nhập…</p>
+      </div>
+    );
+  } else if (session.error) {
     content = (
       <QueryError message="Không xác minh được tài khoản." retry={() => void session.retry()} />
     );
-  else if (!user)
+  } else if (!user) {
     content = (
-      <div className="space-y-3">
-        <p>Đăng nhập bằng tài khoản ứng viên để nộp CV.</p>
+      <div className="space-y-4">
+        <div className="flex items-start gap-3 rounded-xl border border-border bg-secondary/35 p-4">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-foreground ring-1 ring-border">
+            <Lock className="h-4 w-4" />
+          </span>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Đăng nhập bằng tài khoản ứng viên để nộp CV và theo dõi kết quả sàng lọc cho vị trí này.
+          </p>
+        </div>
         <Link
-          className="font-semibold text-primary underline"
+          className={buttonVariants({ className: 'w-full justify-center gap-1.5' })}
           to={candidateLoginUrl(location.pathname + location.search)}
         >
           Đăng nhập để nộp CV
+          <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
     );
-  else if (user.role !== 'CANDIDATE')
-    content = <p role="status">Chức năng nộp CV dành cho tài khoản ứng viên.</p>;
-  else if (applications.isPending) content = <p role="status">Đang kiểm tra hồ sơ đã nộp…</p>;
-  else if (applications.isError && !needsCheck)
+  } else if (user.role !== 'CANDIDATE') {
+    content = (
+      <div className="rounded-xl border border-border bg-secondary/35 p-4 text-sm text-muted-foreground">
+        <p role="status">Chức năng nộp CV dành cho tài khoản ứng viên.</p>
+      </div>
+    );
+  } else if (applications.isPending) {
+    content = (
+      <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <p role="status">Đang kiểm tra hồ sơ đã nộp…</p>
+      </div>
+    );
+  } else if (applications.isError && !needsCheck) {
     content = (
       <QueryError
         message="Chưa kiểm tra được hồ sơ đã nộp. Vui lòng thử lại trước khi nộp CV."
         retry={() => void applications.refetch()}
       />
     );
-  else
+  } else {
     content = (
       <div className="space-y-4">
         <input
@@ -197,19 +320,33 @@ export default function ApplyCard({ job }: { job: Job }) {
             pick(event.dataTransfer.files);
           }}
           className={cn(
-            'flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed p-6 text-center disabled:opacity-50',
-            dragging ? 'border-primary bg-indigo-50' : 'border-slate-300',
+            'flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition-colors disabled:opacity-50',
+            dragging
+              ? 'border-foreground bg-secondary/60'
+              : 'border-border bg-secondary/25 hover:border-foreground/40 hover:bg-secondary/45',
           )}
         >
-          <FileUp className="h-8 w-8 text-primary" />
-          <span>Kéo thả CV hoặc chọn tệp</span>
-          <span className="text-xs text-slate-600">Một file PDF, tối đa 5MB</span>
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-foreground shadow-sm ring-1 ring-border">
+            <FileUp className="h-5 w-5" />
+          </span>
+          <span className="font-display text-sm font-semibold text-foreground">
+            Kéo thả CV hoặc chọn tệp
+          </span>
+          <span className="text-xs text-muted-foreground">Một file PDF, tối đa 5MB</span>
         </button>
+
         {file && (
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3">
-            <div className="min-w-0">
-              <p className="truncate font-medium">{file.name}</p>
-              <p className="text-xs">{formatFileSize(file.size)}</p>
+          <div className="flex items-center justify-between gap-2.5 rounded-xl border border-border bg-secondary/35 p-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-white text-rose-600">
+                <FileText className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-foreground">{file.name}</p>
+                <p className="text-[11px] tabular-nums text-muted-foreground">
+                  {formatFileSize(file.size)}
+                </p>
+              </div>
             </div>
             <Button
               variant="ghost"
@@ -220,19 +357,28 @@ export default function ApplyCard({ job }: { job: Job }) {
                 setFile(null);
                 setError(null);
               }}
+              className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
             >
-              <X />
+              <X className="h-4 w-4" />
             </Button>
           </div>
         )}
+
         {error && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">
+          <p
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs leading-relaxed text-red-800"
+          >
             {error}
           </p>
         )}
+
         {busy && (
-          <div className="space-y-2" aria-live="polite">
-            <p>
+          <div
+            className="space-y-2 rounded-xl border border-border bg-secondary/30 p-3"
+            aria-live="polite"
+          >
+            <p className="text-xs font-medium text-foreground">
               {percent === 100
                 ? 'Đang kiểm tra CV…'
                 : percent === undefined
@@ -240,22 +386,30 @@ export default function ApplyCard({ job }: { job: Job }) {
                   : `Đang tải CV: ${percent}%`}
             </p>
             <Progress value={percent} label="Tiến trình tải CV" />
-            <Button variant="outline" onClick={() => request.current?.abort()}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 bg-white text-xs"
+              onClick={() => request.current?.abort()}
+            >
               Hủy tải lên
             </Button>
           </div>
         )}
+
         {needsCheck && (
           <Button
             variant="outline"
+            className="w-full bg-white"
             disabled={applications.isFetching}
             onClick={() => void recheck()}
           >
             {applications.isFetching ? 'Đang kiểm tra…' : 'Kiểm tra trạng thái hồ sơ'}
           </Button>
         )}
+
         <Button
-          className="w-full"
+          className="h-10 w-full"
           disabled={busy || needsCheck || applications.isFetching}
           onClick={() => void submit()}
         >
@@ -268,14 +422,24 @@ export default function ApplyCard({ job }: { job: Job }) {
             'Nộp CV'
           )}
         </Button>
-        <p className="text-xs text-slate-600">
+
+        <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
           Chỉ thông báo thành công sau khi máy chủ xác nhận tiếp nhận hồ sơ.
         </p>
       </div>
     );
+  }
+
   return (
     <Card className="p-6">
-      <h2 className="mb-4 text-card-title">Ứng tuyển vị trí này</h2>
+      <div className="mb-5 border-b border-border pb-3.5">
+        <h2 className="text-card-title text-foreground">Ứng tuyển vị trí này</h2>
+        {!applied && job.status === 'OPEN' && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Tải lên CV PDF để nộp trực tiếp vào vị trí này.
+          </p>
+        )}
+      </div>
       {content}
     </Card>
   );

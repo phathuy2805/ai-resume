@@ -80,8 +80,10 @@ export interface InterviewDecisionPayload {
 export interface CandidateFeedback {
   status: ApplicationStatus;
   stage?: 'INTERVIEW' | 'CV';
-  result?: 'PASSED' | 'FAILED' | 'REJECTED';
+  result?: 'PASSED' | 'FAILED' | 'APPROVED' | 'REJECTED';
   candidateMessage?: string | null;
+  interviewId?: string | null;
+  interviewExpiresAt?: string | null;
   feedback?: {
     strengths: string[];
     improvements: string[];

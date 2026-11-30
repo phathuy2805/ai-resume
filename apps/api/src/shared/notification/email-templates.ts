@@ -53,6 +53,11 @@ function formatDeadlineVi(expiresAt?: Date | null): string | null {
   return `${hours}:${minutes} ngày ${day}/${month}/${year}`;
 }
 
+const EMAIL_BODY_FONT =
+  "'Be Vietnam Pro', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+const EMAIL_HEADING_FONT =
+  "'Be Vietnam Pro', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
+
 function renderHrMessageBlock(candidateMessage?: string | null): { html: string; text: string } {
   const trimmed = candidateMessage?.trim();
   if (!trimmed) {
@@ -62,17 +67,16 @@ function renderHrMessageBlock(candidateMessage?: string | null): { html: string;
   const escaped = escapeHtml(trimmed).replace(/\r?\n/g, '<br />');
   return {
     html: `
-      <div style="margin: 16px 0; padding: 12px 16px; background-color: #f3f4f6; border-left: 4px solid #2563eb; border-radius: 4px;">
-        <p style="margin: 0 0 6px; font-weight: 600; color: #111827;">Lời nhắn từ nhà tuyển dụng:</p>
-        <p style="margin: 0; color: #374151;">${escaped}</p>
+      <div style="margin: 18px 0; padding: 14px 16px; background-color: #f4f8f5; border: 1px solid #d5dfd8; border-left: 4px solid #1e5b47; border-radius: 10px;">
+        <p style="margin: 0 0 6px; font-family: ${EMAIL_HEADING_FONT}; font-size: 13px; font-weight: 600; color: #111827;">Lời nhắn từ nhà tuyển dụng:</p>
+        <p style="margin: 0; font-size: 14px; color: #374151; line-height: 1.6;">${escaped}</p>
       </div>
     `,
     text: `\nLời nhắn từ nhà tuyển dụng:\n${trimmed}\n`,
   };
 }
 
-function wrapHtmlLayout(title: string, bodyHtml: string, ctaLabel: string, ctaUrl: string): string {
-  const safeUrl = escapeHtml(ctaUrl);
+function wrapEmailShell(title: string, badgeLabel: string, innerHtml: string): string {
   return `<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -80,27 +84,42 @@ function wrapHtmlLayout(title: string, bodyHtml: string, ctaLabel: string, ctaUr
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(title)}</title>
 </head>
-<body style="margin: 0; padding: 24px; background-color: #f9fafb; font-family: Arial, Helvetica, sans-serif; color: #111827; line-height: 1.6;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-    <div style="background-color: #1d4ed8; padding: 20px 24px; color: #ffffff;">
-      <h1 style="margin: 0; font-size: 20px;">HireFlow</h1>
+<body style="margin: 0; padding: 28px 16px; background-color: #eff4f1; font-family: ${EMAIL_BODY_FONT}; color: #111827; line-height: 1.65; -webkit-font-smoothing: antialiased;">
+  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #d5dfd8; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 24px rgba(17, 24, 39, 0.05);">
+    <div style="background-color: #1e5b47; background-image: linear-gradient(135deg, #1e5b47 0%, #246b54 55%, #2e7d63 100%); padding: 22px 28px; color: #ffffff;">
+      <p style="margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #a7f3d0;">${escapeHtml(badgeLabel)}</p>
+      <h1 style="margin: 0; font-family: ${EMAIL_HEADING_FONT}; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: #ffffff;">HireFlow</h1>
     </div>
-    <div style="padding: 24px;">
-      ${bodyHtml}
-      <div style="margin: 24px 0;">
-        <a href="${safeUrl}" style="display: inline-block; padding: 12px 20px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600;">${escapeHtml(ctaLabel)}</a>
-      </div>
-      <p style="margin: 0; font-size: 13px; color: #6b7280;">
-        Nếu nút trên không hoạt động, hãy sao chép đường dẫn sau vào trình duyệt:<br />
-        <a href="${safeUrl}" style="color: #2563eb; word-break: break-all;">${safeUrl}</a>
-      </p>
+    <div style="padding: 28px; font-size: 14px; color: #1f2937;">
+      ${innerHtml}
     </div>
-    <div style="padding: 16px 24px; background-color: #f9fafb; border-top: 1px solid #e5e7eb; font-size: 12px; color: #6b7280;">
+    <div style="padding: 16px 28px; background-color: #f6faf7; border-top: 1px solid #d5dfd8; font-size: 12px; color: #5f6b76; line-height: 1.55;">
       Đây là email tự động từ hệ thống tuyển dụng HireFlow. Vui lòng không trả lời trực tiếp email này.
     </div>
   </div>
 </body>
 </html>`;
+}
+
+function wrapHtmlLayout(
+  title: string,
+  bodyHtml: string,
+  ctaLabel: string,
+  ctaUrl: string,
+  badgeLabel = 'Cổng tuyển dụng trực tuyến',
+): string {
+  const safeUrl = escapeHtml(ctaUrl);
+  const innerHtml = `
+      ${bodyHtml}
+      <div style="margin: 24px 0 20px;">
+        <a href="${safeUrl}" style="display: inline-block; padding: 12px 22px; background-color: #111827; color: #ffffff; text-decoration: none; border-radius: 8px; font-family: ${EMAIL_HEADING_FONT}; font-size: 14px; font-weight: 600; letter-spacing: -0.01em;">${escapeHtml(ctaLabel)}</a>
+      </div>
+      <p style="margin: 0; padding-top: 16px; border-top: 1px solid #e5ece7; font-size: 12.5px; color: #5f6b76;">
+        Nếu nút trên không hoạt động, hãy sao chép đường dẫn sau vào trình duyệt:<br />
+        <a href="${safeUrl}" style="color: #1e5b47; text-decoration: underline; word-break: break-all;">${safeUrl}</a>
+      </p>
+  `;
+  return wrapEmailShell(title, badgeLabel, innerHtml);
 }
 
 export function buildInterviewInvitedEmail(input: InterviewInvitedTemplateInput): RenderedEmail {
@@ -115,11 +134,11 @@ export function buildInterviewInvitedEmail(input: InterviewInvitedTemplateInput)
     <p>Xin chào <strong>${escapeHtml(input.candidateName)}</strong>,</p>
     <p>Chúc mừng bạn đã vượt qua vòng sơ tuyển hồ sơ cho vị trí <strong>${escapeHtml(input.jobTitle)}</strong>!</p>
     <p>Chúng tôi trân trọng mời bạn tham gia vòng <strong>phỏng vấn trực tuyến cùng AI</strong>. Bạn có thể chủ động vào phòng phỏng vấn bất cứ lúc nào thuận tiện <strong>${escapeHtml(deadlineSentence)}</strong>.</p>
-    <div style="margin: 16px 0; padding: 12px 16px; background-color: #eff6ff; border-radius: 6px;">
-      <p style="margin: 0 0 8px; font-weight: 600;">Lưu ý trước khi bắt đầu:</p>
-      <ul style="margin: 0; padding-left: 20px;">
-        <li>Chuẩn bị <strong>micro</strong> hoạt động ổn định và không gian yên tĩnh.</li>
-        <li>Nên sử dụng trình duyệt <strong>Google Chrome</strong> hoặc <strong>Safari</strong> phiên bản mới nhất.</li>
+    <div style="margin: 18px 0; padding: 14px 16px; background-color: #f4f8f5; border: 1px solid #d5dfd8; border-radius: 10px;">
+      <p style="margin: 0 0 8px; font-family: ${EMAIL_HEADING_FONT}; font-size: 13.5px; font-weight: 600; color: #111827;">Lưu ý trước khi bắt đầu:</p>
+      <ul style="margin: 0; padding-left: 20px; color: #374151;">
+        <li style="margin-bottom: 4px;">Chuẩn bị <strong>micro</strong> hoạt động ổn định và không gian yên tĩnh.</li>
+        <li style="margin-bottom: 4px;">Nên sử dụng trình duyệt <strong>Google Chrome</strong> hoặc <strong>Safari</strong> phiên bản mới nhất.</li>
         <li>Nếu thiết bị gặp sự cố micro hoặc không tiện nói, bạn vẫn có thể chọn <strong>trả lời bằng chữ</strong> trong phòng phỏng vấn.</li>
       </ul>
     </div>
@@ -269,31 +288,17 @@ export function buildPasswordResetOtpEmail(input: PasswordResetOtpTemplateInput)
     'Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.',
   ].join('\n');
 
-  const html = `<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(subject)}</title>
-</head>
-<body style="margin: 0; padding: 24px; background-color: #f9fafb; font-family: Arial, Helvetica, sans-serif; color: #111827; line-height: 1.6;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-    <div style="background-color: #1d4ed8; padding: 20px 24px; color: #ffffff;">
-      <h1 style="margin: 0; font-size: 20px;">HireFlow</h1>
-    </div>
-    <div style="padding: 24px;">
-      <p>Xin chào <strong>${escapeHtml(input.fullName)}</strong>,</p>
+  const innerHtml = `
+      <p style="margin-top: 0;">Xin chào <strong>${escapeHtml(input.fullName)}</strong>,</p>
       <p>Mã OTP đặt lại mật khẩu HireFlow của bạn là:</p>
-      <p style="font-size: 28px; font-weight: 700; letter-spacing: 6px; margin: 16px 0; color: #1d4ed8;">${escapeHtml(input.otp)}</p>
+      <div style="margin: 20px 0; padding: 18px 20px; background-color: #f4f8f5; border: 1px solid #cfdad2; border-radius: 12px; text-align: center;">
+        <span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 30px; font-weight: 700; letter-spacing: 8px; color: #111827;">${escapeHtml(input.otp)}</span>
+      </div>
       <p>Mã có hiệu lực trong <strong>${input.expiresInMinutes} phút</strong> và chỉ sử dụng một lần.</p>
-      <p style="color: #6b7280; font-size: 13px;">Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.</p>
-    </div>
-    <div style="padding: 16px 24px; background-color: #f9fafb; border-top: 1px solid #e5e7eb; font-size: 12px; color: #6b7280;">
-      Đây là email tự động từ hệ thống tuyển dụng HireFlow. Vui lòng không trả lời trực tiếp email này.
-    </div>
-  </div>
-</body>
-</html>`;
+      <p style="margin-bottom: 0; color: #5f6b76; font-size: 13px;">Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.</p>
+  `;
+
+  const html = wrapEmailShell(subject, 'Bảo mật tài khoản', innerHtml);
 
   return { subject, html, text };
 }

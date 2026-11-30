@@ -301,6 +301,17 @@ export class ApplicationsRepository {
     });
   }
 
+  findCandidateCvKeyById(id: string) {
+    return this.prisma.application.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        candidateId: true,
+        cvS3Key: true,
+      },
+    });
+  }
+
   async applyDecision({
     applicationId,
     hrId,

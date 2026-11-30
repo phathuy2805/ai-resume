@@ -133,7 +133,7 @@ export const GetCandidateFeedbackResSchema = z.object({
   status: z.enum(ApplicationStatus).describe('Trạng thái hiện tại của hồ sơ'),
   stage: z.enum(['CV', 'INTERVIEW']).optional().describe('Vòng phản hồi (CV hoặc INTERVIEW)'),
   result: z
-    .enum(['PASSED', 'FAILED', 'REJECTED'])
+    .enum(['PASSED', 'FAILED', 'APPROVED', 'REJECTED'])
     .optional()
     .describe('Kết quả quyết định của HR'),
   candidateMessage: z
@@ -141,6 +141,16 @@ export const GetCandidateFeedbackResSchema = z.object({
     .nullable()
     .optional()
     .describe('Lời nhắn của HR gửi ứng viên'),
+  interviewId: z
+    .uuid()
+    .nullable()
+    .optional()
+    .describe('Mã phiên phỏng vấn AI (có khi hồ sơ đã vượt qua vòng CV)'),
+  interviewExpiresAt: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Hạn chót tham gia phỏng vấn AI (ISO 8601, nếu có)'),
   feedback: CandidateFeedbackSchema.nullable()
     .optional()
     .describe('Phản hồi kỹ năng dạng JSON (null nếu đang chuẩn bị)'),

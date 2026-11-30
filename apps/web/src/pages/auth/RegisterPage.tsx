@@ -34,6 +34,11 @@ export default function RegisterPage() {
       return values.email;
     },
     onSuccess: (registeredEmail) => {
+      try {
+        sessionStorage.setItem('hireflow:last_auth_email', registeredEmail.trim());
+      } catch {
+        // Ignore storage errors in restricted environments.
+      }
       toast.success('Đăng ký tài khoản thành công! Vui lòng đăng nhập.');
       void navigate('/login', {
         replace: true,

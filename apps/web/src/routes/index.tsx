@@ -24,7 +24,15 @@ import HRStatsPage from '@/pages/hr/HRStatsPage';
 import { GuestRoute, ProtectedRoute } from './guards';
 
 export const router = createBrowserRouter([
-  { path: '/', element: <Navigate to="/login" replace /> },
+  {
+    // Trang chủ công khai (Landing Page giới thiệu công ty & vị trí đang tuyển).
+    path: '/',
+    element: <CandidateLayout />,
+    children: [
+      { index: true, element: <CompanyPage /> },
+      { path: 'company', element: <CompanyPage /> },
+    ],
+  },
   {
     element: <GuestRoute />,
     children: [
@@ -77,12 +85,6 @@ export const router = createBrowserRouter([
         ],
       },
     ],
-  },
-  {
-    // Trang giới thiệu công ty, công khai, dùng chung layout với trang ứng viên.
-    path: 'company',
-    element: <CandidateLayout />,
-    children: [{ index: true, element: <CompanyPage /> }],
   },
   { path: '*', element: <NotFoundPage /> },
 ]);

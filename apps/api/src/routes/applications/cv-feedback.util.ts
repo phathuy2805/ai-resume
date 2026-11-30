@@ -160,3 +160,73 @@ export function buildFallbackCvFeedback(
     suggestions,
   };
 }
+
+/**
+ * Dựng phản hồi tích cực cho ứng viên đã vượt qua vòng CV (`INTERVIEW_INVITED`):
+ * - Tuyệt đối không lộ điểm số, %, ngưỡng, đề xuất AI hay ghi chú nội bộ HR.
+ * - Tóm tắt điểm nổi bật trong hồ sơ + nội dung & gợi ý chuẩn bị cho vòng phỏng vấn AI.
+ */
+export function buildApprovedCvFeedback(
+  screening: FeedbackScreening | null,
+  jobTitle: string,
+): CandidateFeedback {
+  const safeJobTitle = jobTitle.trim() || 'vị trí ứng tuyển';
+
+  const explanationStrengths = screening
+    ? dedupeStrings(screening.explanation.strengths.map((item) => item.point)).filter(
+        (point) => !hasInternalLeak(point),
+      )
+    : [];
+
+  let strengths = explanationStrengths.slice(0, MAX_FALLBACK_ITEMS);
+  if (strengths.length === 0 && screening) {
+    const matchedSkills = dedupeStrings([
+      ...screening.breakdown.requiredSkills.matched,
+      ...screening.breakdown.preferredSkills.matched,
+    ]);
+    if (matchedSkills.length > 0) {
+      strengths = [
+        `Hồ sơ của bạn thể hiện sự phù hợp với các kỹ năng trọng tâm: ${matchedSkills.slice(0, 5).join(', ')}.`,
+      ];
+    }
+  }
+  if (strengths.length === 0) {
+    strengths = [`Hồ sơ của bạn phù hợp với yêu cầu của vị trí ${safeJobTitle}.`];
+  }
+
+  const prepSkills = screening
+    ? dedupeStrings([
+        ...screening.breakdown.requiredSkills.missing,
+        ...screening.breakdown.preferredSkills.missing,
+      ])
+    : [];
+
+  const improvements: string[] =
+    prepSkills.length > 0
+      ? prepSkills
+          .slice(0, MAX_FALLBACK_ITEMS)
+          .map(
+            (skill) =>
+              `Bạn nên chuẩn bị thêm ví dụ thực tế hoặc kiến thức liên quan đến ${skill} để trao đổi sâu hơn khi phỏng vấn.`,
+          )
+      : [
+          `Chuẩn bị trình bày rõ vai trò cá nhân, bài toán kỹ thuật và kết quả cụ thể trong các dự án gần nhất cho vị trí ${safeJobTitle}.`,
+        ];
+
+  const matchedFocus = screening
+    ? dedupeStrings(screening.breakdown.requiredSkills.matched).slice(0, 3)
+    : [];
+
+  const suggestions: string[] = [
+    matchedFocus.length > 0
+      ? `Ôn tập các tình huống thực tế bạn đã triển khai với ${matchedFocus.join(', ')} theo cấu trúc Bối cảnh – Hành động – Kết quả.`
+      : `Chuẩn bị 2–3 ví dụ dự án nổi bật theo cấu trúc Bối cảnh – Hành động – Kết quả liên quan tới vị trí ${safeJobTitle}.`,
+    'Kiểm tra micro, kết nối mạng và chọn không gian yên tĩnh trước khi bắt đầu phiên phỏng vấn AI.',
+  ];
+
+  return {
+    strengths,
+    improvements,
+    suggestions,
+  };
+}

@@ -335,3 +335,26 @@ export const ApiGetApplicationCvUrlDoc = () =>
       examples: exampleOf(ApplicationNotFoundException),
     }),
   );
+
+export const ApiGetMyApplicationCvUrlDoc = () =>
+  applyDecorators(
+    ApiBearerAuth('JWT-auth'),
+    ApiOperation({
+      summary: 'Ứng viên lấy link presigned S3 tạm thời để xem lại CV đã nộp (10 phút)',
+    }),
+    ApiParam({
+      name: 'id',
+      description: 'Mã định danh hồ sơ (Application UUID)',
+    }),
+    ZodResponse({
+      status: HttpStatus.OK,
+      description: 'Link presigned S3 kèm thời gian hết hạn',
+      type: GetApplicationCvUrlResDto,
+    }) as MethodDecorator,
+    UNAUTHORIZED,
+    CANDIDATE_ONLY,
+    ApiNotFoundResponse({
+      description: 'Không tìm thấy hồ sơ',
+      examples: exampleOf(ApplicationNotFoundException),
+    }),
+  );

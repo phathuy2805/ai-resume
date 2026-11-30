@@ -250,6 +250,25 @@ export class ApplicationsService {
     };
   }
 
+  async getMyCvSignedUrl(
+    candidateId: string,
+    applicationId: string,
+  ): Promise<GetApplicationCvUrlResType> {
+    const application = await this.applicationsRepo.findCandidateCvKeyById(applicationId);
+    if (!application) {
+      throw ApplicationNotFoundException;
+    }
+    if (application.candidateId !== candidateId) {
+      throw ApplicationForbiddenException;
+    }
+
+    const url = await this.storage.getSignedUrl(application.cvS3Key, SIGNED_URL_EXPIRES_SEC);
+    return {
+      url,
+      expiresInSec: SIGNED_URL_EXPIRES_SEC,
+    };
+  }
+
   /** Lưu DB lỗi thì xóa file vừa upload; xóa lỗi chỉ ghi log để không che mất lỗi gốc. */
   private async deleteOrphanCv(key: string): Promise<void> {
     try {

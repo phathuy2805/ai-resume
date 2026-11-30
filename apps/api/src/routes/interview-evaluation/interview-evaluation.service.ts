@@ -11,6 +11,10 @@ import { RubricWeightsSchema } from '../../shared/models/job.model.js';
 import { ApplicationStateService } from '../../shared/services/application-state.service.js';
 import { StorageService } from '../../shared/services/storage.service.js';
 import {
+  buildApprovedCvFeedback,
+  resolveCvFeedbackScreening,
+} from '../applications/cv-feedback.util.js';
+import {
   DEFAULT_INTERVIEW_DEADLINE_DAYS,
   INTERVIEW_COMPLETED_EVENT,
   INTERVIEW_PHASES,
@@ -297,6 +301,30 @@ export class InterviewEvaluationService {
         result: 'REJECTED',
         candidateMessage: application.candidateMessage ?? null,
         feedback: parsedCvFeedback.success ? parsedCvFeedback.data : null,
+      };
+    }
+
+    if (status === ApplicationStatus.INTERVIEW_INVITED) {
+      const screening = resolveCvFeedbackScreening(application.screeningResult ?? null);
+      const feedback = buildApprovedCvFeedback(screening, application.job?.title ?? '');
+      const interview = application.interview;
+      const interviewExpiresAt = interview
+        ? (
+            interview.expiresAt ??
+            new Date(
+              interview.createdAt.getTime() + DEFAULT_INTERVIEW_DEADLINE_DAYS * 24 * 60 * 60 * 1000,
+            )
+          ).toISOString()
+        : null;
+
+      return {
+        status,
+        stage: 'CV',
+        result: 'APPROVED',
+        candidateMessage: application.candidateMessage ?? null,
+        interviewId: interview?.id ?? null,
+        interviewExpiresAt,
+        feedback,
       };
     }
 

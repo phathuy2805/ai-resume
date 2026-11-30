@@ -1,4 +1,4 @@
-import { ArrowRight, Bot, BriefcaseBusiness, Check, Clock, SearchX, Sparkles } from 'lucide-react';
+import { ArrowRight, Bot, BriefcaseBusiness, Check, Clock, FileText, SearchX } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import CompanyBanner from '@/components/candidate/CompanyBanner';
@@ -40,10 +40,10 @@ function JobCard({ job, application }: { job: Job; application?: Application }) 
   const progress = application && getCandidateProgress(application.status);
   const extraSkills = job.preferredSkills.length;
   return (
-    <Card className="group flex flex-col gap-4 p-6 transition-all hover:border-indigo-200 hover:shadow-sm">
+    <Card className="group flex flex-col gap-4 p-6 transition-colors hover:border-[#111827]/35">
       <div className="flex items-start gap-4">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-primary">
-          <BriefcaseBusiness className="h-5 w-5" />
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-[#FAFAF9] text-[#111827]">
+          <BriefcaseBusiness className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -117,8 +117,8 @@ function JobCard({ job, application }: { job: Job; application?: Application }) 
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         ) : (
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <FileText className="h-3.5 w-3.5 text-muted-foreground" />
             Xem yêu cầu và nộp CV PDF
           </span>
         )}
@@ -156,8 +156,10 @@ function MyApplicationsCard({ applications }: { applications: Application[] }) {
           { label: 'Đang xử lý', value: inProgress },
           { label: 'Mời PV', value: invited },
         ].map((item) => (
-          <div key={item.label} className="rounded-lg bg-slate-50 px-2 py-3">
-            <div className="text-section-title text-foreground">{item.value}</div>
+          <div key={item.label} className="rounded-lg border border-border bg-[#FAFAF9] px-2 py-3">
+            <div className="font-display text-section-title tabular-nums text-foreground">
+              {item.value}
+            </div>
             <div className="text-[11px] text-muted-foreground">{item.label}</div>
           </div>
         ))}
@@ -257,7 +259,7 @@ export default function CandidateJobsPage() {
             />
           ) : (
             <>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm tabular-nums text-muted-foreground">
                 {total} vị trí đang mở · Trang {page}/{pages}
               </p>
               {jobs.isFetching && <p role="status">Đang cập nhật…</p>}

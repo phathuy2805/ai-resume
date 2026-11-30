@@ -105,6 +105,7 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
     applyDecision: ReturnType<typeof vi.fn>;
     getJobStatsRows: ReturnType<typeof vi.fn>;
     findCvKeyById: ReturnType<typeof vi.fn>;
+    findCandidateCvKeyById: ReturnType<typeof vi.fn>;
     findByCandidate: ReturnType<typeof vi.fn>;
   };
   let storage: { getSignedUrl: ReturnType<typeof vi.fn> };
@@ -121,6 +122,7 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
       applyDecision: vi.fn(),
       getJobStatsRows: vi.fn(),
       findCvKeyById: vi.fn(),
+      findCandidateCvKeyById: vi.fn(),
       findByCandidate: vi.fn(),
     };
     storage = {
@@ -558,6 +560,30 @@ describe('ApplicationsService (HR Dashboard W2-BE-04)', () => {
         url: 'https://s3.example.com/signed-cv.pdf',
         expiresInSec: 600,
       });
+    });
+
+    it('returns presigned S3 url for candidate own application and rejects other candidates with 403', async () => {
+      repo.findCandidateCvKeyById.mockResolvedValueOnce({
+        id: APP_ID,
+        candidateId: 'cand-1',
+        cvS3Key: 'cvs/job/my-cv.pdf',
+      });
+
+      const res = await service.getMyCvSignedUrl('cand-1', APP_ID);
+      expect(storage.getSignedUrl).toHaveBeenCalledWith('cvs/job/my-cv.pdf', SIGNED_URL_EXPIRES_SEC);
+      expect(res).toEqual({
+        url: 'https://s3.example.com/signed-cv.pdf',
+        expiresInSec: 600,
+      });
+
+      repo.findCandidateCvKeyById.mockResolvedValueOnce({
+        id: APP_ID,
+        candidateId: 'cand-1',
+        cvS3Key: 'cvs/job/my-cv.pdf',
+      });
+      await expect(service.getMyCvSignedUrl('cand-2', APP_ID)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
     });
 
     it('includes interviewId and interviewExpiresAt in findMine when interview exists', async () => {

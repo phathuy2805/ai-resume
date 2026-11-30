@@ -1923,6 +1923,94 @@
         ]
       }
     },
+    "/api/me/applications/{id}/cv-url": {
+      "get": {
+        "operationId": "ApplicationsController_getMyApplicationCvUrl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Mã định danh hồ sơ (Application UUID)",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Link presigned S3 kèm thời gian hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GetApplicationCvUrlResDto_Output"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu access token hoặc token không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Chỉ tài khoản ứng viên (CANDIDATE) mới được gọi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy hồ sơ",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "APPLICATION_NOT_FOUND": {
+                    "summary": "Không tìm thấy hồ sơ ứng tuyển",
+                    "value": {
+                      "statusCode": 404,
+                      "message": "Không tìm thấy hồ sơ ứng tuyển",
+                      "code": "APPLICATION_NOT_FOUND",
+                      "timestamp": "2026-11-18T03:00:00.000Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Ứng viên lấy link presigned S3 tạm thời để xem lại CV đã nộp (10 phút)",
+        "tags": [
+          "Applications"
+        ]
+      }
+    },
     "/api/jobs/{jobId}/applications": {
       "get": {
         "description": "Hỗ trợ lọc theo status, khoảng điểm minScore/maxScore, sắp xếp theo score hoặc createdAt và phân trang.",
@@ -3176,7 +3264,7 @@
     },
     "/api/applications/{id}/interview-decision": {
       "post": {
-        "description": "Chỉ nhận khi hồ sơ đang ở trạng thái EVALUATED và chưa có quyết định cuối.\n\nQuyết định là cuối cùng, không hoàn tác: PASS chuyển sang PASSED, FAIL chuyển sang FAILED và phát sự kiện application.status_changed để gửi email cho ứng viên.\n\nnote là ghi chú nội bộ (không gửi ứng viên); candidateMessage là lời nhắn tùy chọn tối đa 500 ký tự hiển thị tại trang phản hồi và email.",
+        "description": "Chỉ nhận khi hồ sơ đang ở trạng thái EVALUATED và chưa có quyết định cuối.\n\nQuyết định là cuối cùng, không hoàn tác: PASS chuyển sang PASSED, FAIL chuyển sang FAILED. Kết quả cuối và phản hồi hiển thị trực tiếp trên trang web cho ứng viên (không gửi kết quả Đạt/Không đạt qua email).\n\nnote là ghi chú nội bộ (không gửi ứng viên); candidateMessage là lời nhắn tùy chọn tối đa 500 ký tự hiển thị tại trang phản hồi.",
         "operationId": "InterviewEvaluationController_decideInterview",
         "parameters": [
           {
@@ -3457,7 +3545,7 @@
     },
     "/api/me/applications/{id}/feedback": {
       "get": {
-        "description": "Dùng chung cho 2 vòng: PASSED/FAILED trả stage=INTERVIEW; REJECTED trả stage=CV.\n\nfeedback = null nghĩa là phản hồi đang được chuẩn bị. Không bao giờ trả điểm số, đề xuất AI, ngưỡng điểm hay ghi chú nội bộ.\n\nCác trạng thái chưa có kết quả cuối chỉ trả { status }.",
+        "description": "Dùng chung cho cả 2 vòng: PASSED/FAILED trả stage=INTERVIEW; INTERVIEW_INVITED (đậu vòng CV) trả stage=CV, result=APPROVED kèm interviewId; REJECTED (rớt vòng CV) trả stage=CV, result=REJECTED.\n\nfeedback = null nghĩa là phản hồi đang được chuẩn bị. Không bao giờ trả điểm số, đề xuất AI, ngưỡng điểm hay ghi chú nội bộ.\n\nCác trạng thái chưa có quyết định (như SCREENED, EVALUATED) chỉ trả { status }.",
         "operationId": "InterviewEvaluationController_getCandidateFeedback",
         "parameters": [
           {
@@ -3559,7 +3647,7 @@
             "JWT-auth": []
           }
         ],
-        "summary": "Ứng viên xem phản hồi sau quyết định của HR (vòng CV bị loại hoặc vòng phỏng vấn)",
+        "summary": "Ứng viên xem chi tiết kết quả và phản hồi sau quyết định của HR (vòng CV và vòng phỏng vấn)",
         "tags": [
           "Interviews"
         ]
@@ -6257,6 +6345,28 @@
         ],
         "additionalProperties": false
       },
+      "GetApplicationCvUrlResDto_Output": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Link presigned S3 tạm thời để xem/tải CV"
+          },
+          "expiresInSec": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "description": "Thời gian sống của link (giây)",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "url",
+          "expiresInSec"
+        ],
+        "additionalProperties": false
+      },
       "GetJobApplicationsResDto_Output": {
         "type": "object",
         "properties": {
@@ -7181,28 +7291,6 @@
         ],
         "additionalProperties": false
       },
-      "GetApplicationCvUrlResDto_Output": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string",
-            "format": "uri",
-            "description": "Link presigned S3 tạm thời để xem/tải CV"
-          },
-          "expiresInSec": {
-            "type": "integer",
-            "exclusiveMinimum": true,
-            "maximum": 9007199254740991,
-            "description": "Thời gian sống của link (giây)",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "url",
-          "expiresInSec"
-        ],
-        "additionalProperties": false
-      },
       "UploadTurnAudioResDto_Output": {
         "type": "object",
         "properties": {
@@ -7921,11 +8009,26 @@
             "enum": [
               "PASSED",
               "FAILED",
+              "APPROVED",
               "REJECTED"
             ]
           },
           "candidateMessage": {
             "description": "Lời nhắn của HR gửi ứng viên",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "interviewId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Mã phiên phỏng vấn AI (có khi hồ sơ đã vượt qua vòng CV)",
+            "nullable": true
+          },
+          "interviewExpiresAt": {
+            "description": "Hạn chót tham gia phỏng vấn AI (ISO 8601, nếu có)",
             "type": "array",
             "items": {
               "type": "string"

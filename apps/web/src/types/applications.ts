@@ -157,6 +157,7 @@ export interface ApplicationDetail {
   hrDecisionBy: { id: string; fullName: string } | null;
   hrDecisionAt: string | null;
   hrNote: string | null;
+  candidateMessage?: string | null;
   interviewId: string | null;
   statusHistories: ApplicationStatusHistory[];
   createdAt: string;
@@ -176,6 +177,7 @@ export interface DecisionResult {
   hrDecisionById: string | null;
   hrDecisionAt: string | null;
   hrNote: string | null;
+  candidateMessage?: string | null;
 }
 
 export interface CvUrlResult {

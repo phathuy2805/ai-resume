@@ -1,14 +1,15 @@
 import { cn } from '@/lib/utils';
 
 const variants = {
-  default: 'bg-primary text-primary-foreground hover:bg-indigo-700 active:bg-indigo-800',
+  default: 'bg-primary text-primary-foreground hover:bg-[#1E5B47] active:bg-[#174838]',
   destructive: 'bg-destructive text-destructive-foreground hover:bg-red-700',
   'destructive-outline': 'border border-red-200 bg-white text-red-600 hover:bg-red-50',
-  success: 'bg-green-600 text-white hover:bg-green-700',
-  outline: 'border border-input bg-card text-foreground hover:bg-slate-50',
-  secondary: 'bg-secondary text-foreground hover:bg-slate-200',
+  success: 'bg-emerald-700 text-white hover:bg-emerald-800',
+  outline:
+    'border border-input bg-card text-foreground hover:border-[#1E5B47]/40 hover:bg-emerald-50/40',
+  secondary: 'bg-secondary text-foreground hover:bg-secondary/80',
   ghost: 'text-muted-foreground hover:bg-secondary hover:text-foreground',
-  link: 'text-primary underline-offset-4 hover:underline',
+  link: 'text-primary underline-offset-4 hover:text-[#1E5B47] hover:underline',
 };
 
 const sizes = {

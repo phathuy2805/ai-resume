@@ -1,3 +1,16 @@
+import { getJob } from '@/api/jobs';
+import { queryKeys } from '@/api/queryKeys';
+import AboutCompanyCard from '@/components/candidate/AboutCompanyCard';
+import ApplyCard from '@/components/candidate/ApplyCard';
+import EmptyState from '@/components/common/EmptyState';
+import QueryError from '@/components/common/QueryError';
+import SkillChip from '@/components/common/SkillChip';
+import { buttonVariants } from '@/components/ui/button-variants';
+import { Card } from '@/components/ui/card';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { formatDate, formatExperience } from '@/lib/format';
+import { ApiError } from '@/types/api';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   BrainCircuit,
@@ -7,19 +20,6 @@ import {
   FileText,
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
-import AboutCompanyCard from '@/components/candidate/AboutCompanyCard';
-import ApplyCard from '@/components/candidate/ApplyCard';
-import EmptyState from '@/components/common/EmptyState';
-import SkillChip from '@/components/common/SkillChip';
-import { buttonVariants } from '@/components/ui/button-variants';
-import { Card } from '@/components/ui/card';
-import { formatDate, formatExperience } from '@/lib/format';
-import { useQuery } from '@tanstack/react-query';
-import { getJob } from '@/api/jobs';
-import { queryKeys } from '@/api/queryKeys';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
-import QueryError from '@/components/common/QueryError';
-import { ApiError } from '@/types/api';
 
 export default function CandidateJobDetailPage() {
   const { id } = useParams();
@@ -69,8 +69,8 @@ export default function CandidateJobDetailPage() {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-6 lg:col-span-7">
           <Card className="p-6">
-            <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-primary">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+            <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
               {job.status === 'OPEN' ? 'Đang nhận hồ sơ' : 'Đã đóng'}
             </span>
             <h1 className="mb-2 text-page-title text-foreground">{job.title}</h1>

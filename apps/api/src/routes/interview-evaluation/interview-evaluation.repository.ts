@@ -101,9 +101,22 @@ export const candidateFeedbackApplicationSelect = {
   status: true,
   candidateMessage: true,
   candidateFeedback: true,
+  job: {
+    select: {
+      title: true,
+    },
+  },
+  screeningResult: {
+    select: {
+      breakdown: true,
+      explanation: true,
+    },
+  },
   interview: {
     select: {
       id: true,
+      createdAt: true,
+      expiresAt: true,
       result: {
         select: {
           candidateFeedback: true,

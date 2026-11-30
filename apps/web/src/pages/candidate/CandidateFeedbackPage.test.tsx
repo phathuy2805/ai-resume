@@ -70,6 +70,31 @@ describe('CandidateFeedbackPage', () => {
     expect(screen.getByText('Kinh nghiệm frontend')).toBeDefined();
   });
 
+  it('renders the CV approval result, HR message, prep highlights, and interview CTA', () => {
+    setup({
+      status: 'INTERVIEW_INVITED',
+      stage: 'CV',
+      result: 'APPROVED',
+      candidateMessage: 'Chào bạn, hẹn gặp ở vòng phỏng vấn AI!',
+      interviewId: 'iv-123',
+      interviewExpiresAt: '2099-12-01T10:00:00Z',
+      feedback: {
+        strengths: ['Kinh nghiệm vững với NestJS'],
+        improvements: ['Chuẩn bị thêm ví dụ về Redis'],
+        suggestions: ['Ôn tập dự án theo cấu trúc STAR'],
+      },
+    });
+    const { container } = renderPage();
+
+    expect(screen.getByText('Hồ sơ đạt vòng xét duyệt CV')).toBeDefined();
+    expect(screen.getByText('Chào bạn, hẹn gặp ở vòng phỏng vấn AI!')).toBeDefined();
+    expect(screen.getByText('Kinh nghiệm vững với NestJS')).toBeDefined();
+    expect(screen.getByRole('link', { name: /Vào phỏng vấn/ }).getAttribute('href')).toBe(
+      '/candidate/interviews/iv-123',
+    );
+    expect(container.textContent).not.toMatch(/điểm số|ngưỡng|ghi chú nội bộ|PASS|REJECT/i);
+  });
+
   it('shows a friendly waiting state when the HR decision is not available', () => {
     setup({ status: 'EVALUATED' });
     renderPage();

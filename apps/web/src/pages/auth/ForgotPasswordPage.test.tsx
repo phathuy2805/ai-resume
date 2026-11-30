@@ -136,6 +136,23 @@ describe('ForgotPasswordPage', () => {
     await waitFor(() => expect(calls).toHaveLength(1));
   });
 
+  it('tự điền sẵn email đã nhập/đăng ký khi chuyển từ trang đăng nhập sang quên mật khẩu', () => {
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter
+          initialEntries={[{ pathname: '/forgot-password', state: { email: 'registered@hireflow.vn' } }]}
+        >
+          <Routes>
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe(
+      'registered@hireflow.vn',
+    );
+  });
+
   it('cho đổi email và giữ lại email đã nhập', async () => {
     mount({});
     await requestOtp('sai@hireflow.vn');
