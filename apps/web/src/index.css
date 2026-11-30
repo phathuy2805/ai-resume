@@ -11,7 +11,7 @@
     --card-foreground: 221 39% 11%; /* #111827 */
     --popover: 0 0% 100%;
     --popover-foreground: 221 39% 11%;
-    --primary: 243.4 75.4% 58.6%; /* #4F46E5 */
+    --primary: 221 39% 11%; /* #111827 - crisp monochrome black/white CTA */
     --primary-foreground: 0 0% 100%;
     --secondary: 142 16% 91%; /* #E5ECE7 */
     --secondary-foreground: 215 18% 30%; /* #3F4A59 */
@@ -23,7 +23,7 @@
     --destructive-foreground: 0 0% 100%;
     --border: 145 14% 85%; /* #D5DFD8 - crisp sage hairline */
     --input: 145 13% 83%; /* #CFDAD2 */
-    --ring: 243.4 75.4% 58.6%;
+    --ring: 221 39% 11%;
     --radius: 0.5rem;
   }
 

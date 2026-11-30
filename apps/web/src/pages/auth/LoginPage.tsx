@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowRight, Loader2, Lock, Mail } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { login as loginApi } from '@/api/auth';
@@ -24,6 +24,7 @@ export default function LoginPage() {
   const passwordResetEmail =
     typeof location.state?.passwordResetEmail === 'string' ? location.state.passwordResetEmail : '';
   const {
+    control,
     register,
     handleSubmit,
     setError,
@@ -32,9 +33,15 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
     defaultValues: { email: registeredEmail || passwordResetEmail },
   });
+  const currentEmail = useWatch({ control, name: 'email' });
   const mutation = useMutation({
     mutationFn: loginApi,
     onSuccess: ({ user: nextUser, accessToken }) => {
+      try {
+        sessionStorage.setItem('hireflow:last_auth_email', nextUser.email.trim());
+      } catch {
+        // Ignore storage errors in restricted environments.
+      }
       login(nextUser, accessToken);
       const from = location.state?.from;
       const candidateReturn =
@@ -104,6 +111,7 @@ export default function LoginPage() {
           aside={
             <Link
               to="/forgot-password"
+              state={currentEmail?.trim() ? { email: currentEmail.trim() } : undefined}
               className="text-xs font-medium text-primary hover:underline"
             >
               Quên mật khẩu?

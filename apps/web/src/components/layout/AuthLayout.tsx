@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import { Building2, MapPin, Users } from 'lucide-react';
 import { Link, Outlet } from 'react-router-dom';
 import ScreeningPreview from '@/components/auth/ScreeningPreview';
 import CompanyLogo from '@/components/common/CompanyLogo';
@@ -7,24 +7,39 @@ import { companyCity, companyDisplayName } from '@/lib/company';
 import type { Company } from '@/types/company';
 
 const FALLBACK_NAME = 'HireFlow';
-const FALLBACK_TAGLINE = 'Sàng lọc hồ sơ rõ ràng và phỏng vấn AI linh hoạt.';
+const FALLBACK_TAGLINE = 'Sàng lọc hồ sơ thông minh và minh bạch với AI';
+
+const HIRING_STEPS = [
+  {
+    title: 'Nộp CV trực tuyến',
+    text: 'Chọn vị trí phù hợp và tải CV PDF chỉ trong một phút.',
+  },
+  {
+    title: 'AI sàng lọc minh bạch',
+    text: 'Xem điểm phù hợp, điểm mạnh và kỹ năng còn thiếu của bạn.',
+  },
+  {
+    title: 'Phỏng vấn AI linh hoạt',
+    text: 'Trả lời câu hỏi bằng giọng nói vào thời điểm thuận tiện.',
+  },
+];
 
 function CompanyFacts({ company }: { company: Company }) {
-  const facts = [company.industry, company.companySize, companyCity(company.address)].filter(
-    (value): value is string => Boolean(value),
-  );
+  const facts = [
+    { icon: Building2, value: company.industry },
+    { icon: Users, value: company.companySize },
+    { icon: MapPin, value: companyCity(company.address) },
+  ].filter((fact): fact is { icon: typeof Building2; value: string } => Boolean(fact.value));
   if (facts.length === 0) return null;
-
   return (
-    <ul className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs tabular-nums text-[#A1A1AA]">
-      {facts.map((value, index) => (
-        <li key={value} className="inline-flex items-center gap-2.5">
-          {index > 0 && (
-            <span aria-hidden="true" className="text-[#3F3F46]">
-              /
-            </span>
-          )}
-          <span>{value}</span>
+    <ul className="mt-5 flex flex-wrap gap-2">
+      {facts.map(({ icon: Icon, value }) => (
+        <li
+          key={value}
+          className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/95 ring-1 ring-inset ring-white/20 backdrop-blur"
+        >
+          <Icon className="h-3.5 w-3.5 text-emerald-300" />
+          {value}
         </li>
       ))}
     </ul>
@@ -32,57 +47,80 @@ function CompanyFacts({ company }: { company: Company }) {
 }
 
 /*
- * Cột trái than chì lì (#16181D, không gradient neon) kết hợp ảnh văn phòng thực tế
- * và thẻ minh hoạ sàng lọc AI phẳng — giữ độ sâu thị giác và đồng bộ với Landing Page.
+ * Giữ đúng bố cục trang Đăng nhập / Đăng ký gốc (cột thương hiệu + thẻ minh hoạ + 3 bước),
+ * đồng bộ bảng màu xanh lá trầm / glass sage-mint và font Be Vietnam Pro của dự án.
+ * Co giãn theo chiều cao màn hình (laptop thường chỉ ~700-800px):
+ *  - < 900px: ẩn quy trình 3 bước, giữ minh hoạ.
+ *  - < 620px: ẩn luôn minh hoạ.
  */
 function BrandPanel() {
   const { data: company, isPending } = useCompany();
   const displayName = company ? companyDisplayName(company) : FALLBACK_NAME;
 
   return (
-    <aside
-      className="hidden border-r border-[#22322A] bg-[#131F1A] text-[#F2F6F3] lg:flex lg:flex-col lg:px-10 lg:py-8 xl:px-14 xl:py-10"
-      style={{
-        backgroundImage:
-          'radial-gradient(ellipse 90% 55% at 15% 0%, rgba(52, 211, 153, 0.14), transparent 62%), radial-gradient(ellipse 75% 45% at 90% 100%, rgba(16, 185, 129, 0.1), transparent 65%)',
-      }}
-    >
-      {/* Header thương hiệu */}
+    <aside className="relative hidden overflow-hidden border-r border-emerald-700/25 bg-gradient-to-br from-[#1E5B47] via-[#246B54] to-[#2E7D63] text-white lg:flex lg:flex-col lg:px-10 lg:py-9 xl:px-14 xl:py-10">
+      {/* Nền: các mảng ánh sáng xanh lá tươi dịu + lưới chấm mờ */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-emerald-300/25 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-40 -right-24 h-[28rem] w-[28rem] rounded-full bg-teal-200/20 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-60 [background-image:radial-gradient(rgb(255_255_255/0.15)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_center,black_35%,transparent_80%)]"
+      />
+
+      {/* Header */}
       <Link
         to="/"
-        className="inline-flex w-fit items-center gap-2.5 transition-opacity hover:opacity-85"
+        className="relative inline-flex w-fit items-center gap-3 transition-opacity hover:opacity-90"
       >
         {isPending ? (
-          <div className="h-8 w-8 animate-pulse rounded-lg bg-white/10" />
+          <div className="h-10 w-10 animate-pulse rounded-xl bg-white/15" />
         ) : (
           <CompanyLogo
             name={displayName}
             logoUrl={company?.logoUrl}
-            className="h-8 w-8 rounded-lg border border-white/15 bg-[#F4F4F2] font-display text-xs text-[#111827]"
+            className="h-10 w-10 bg-white font-display text-sm text-[#1E5B47] shadow-lg shadow-emerald-950/20"
           />
         )}
-        <span className="font-display text-[15px] font-semibold tracking-[-0.02em] text-[#F4F4F2]">
-          {isPending ? '\u00A0' : displayName}
-        </span>
+        <p className="font-display text-sm">
+          <span className="font-semibold tracking-[-0.015em] text-white">
+            {isPending ? '\u00A0' : displayName}
+          </span>
+        </p>
       </Link>
 
-      <div className="flex flex-1 flex-col justify-center gap-7 py-7">
+      <div className="relative flex flex-1 flex-col justify-center gap-10 py-8">
+        {/* Giới thiệu */}
         <div>
           {isPending ? (
             <div className="space-y-3" aria-busy="true">
-              <div className="h-3 w-28 animate-pulse rounded bg-white/10" />
-              <div className="h-9 w-3/4 animate-pulse rounded bg-white/10" />
+              <div className="h-3 w-32 animate-pulse rounded bg-white/15" />
+              <div className="h-9 w-3/4 animate-pulse rounded bg-white/15" />
               <div className="h-4 w-2/3 animate-pulse rounded bg-white/10" />
             </div>
           ) : (
             <>
-              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#A1A1AA]">
-                Cổng tuyển dụng
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300/90">
+                Cơ hội nghề nghiệp
               </p>
-              <h2 className="mt-2 font-display text-[28px] font-semibold leading-[1.18] tracking-[-0.02em] text-[#F4F4F2] xl:text-[32px]">
-                {company ? `Gia nhập ${displayName}` : FALLBACK_NAME}
+              <h2 className="mt-3 font-display text-3xl font-semibold tracking-[-0.02em] text-white xl:text-4xl">
+                {company ? (
+                  <>
+                    Gia nhập{' '}
+                    <span className="bg-gradient-to-r from-white to-emerald-200 bg-clip-text text-transparent">
+                      {displayName}
+                    </span>
+                  </>
+                ) : (
+                  FALLBACK_NAME
+                )}
               </h2>
-              <p className="mt-2.5 max-w-[44ch] text-[14.5px] leading-relaxed text-[#A1A1AA]">
+              <p className="mt-3 max-w-md text-pretty leading-relaxed text-emerald-100/80">
                 {company?.tagline || FALLBACK_TAGLINE}
               </p>
               {company && <CompanyFacts company={company} />}
@@ -90,28 +128,34 @@ function BrandPanel() {
           )}
         </div>
 
-        {/* Ảnh không gian làm việc thực tế, khung viền mảnh */}
-        <figure className="[@media(max-height:740px)]:hidden">
-          <div className="overflow-hidden rounded-xl border border-white/10 bg-[#1F2229]">
-            <img
-              src="/images/company/office-hero.jpg"
-              alt="Không gian làm việc mở tại văn phòng"
-              className="aspect-[16/9] w-full object-cover"
-            />
-          </div>
-          <figcaption className="mt-2 flex items-center justify-between text-[11px] text-[#8E929B]">
-            <span>Không gian làm việc mở, đội ngũ Kỹ thuật & Sản phẩm</span>
-            <span className="tabular-nums text-[#636770]">01</span>
-          </figcaption>
-        </figure>
-
-        {/* Minh hoạ kết quả sàng lọc & phỏng vấn AI */}
+        {/* Minh hoạ */}
         <div className="[@media(max-height:619px)]:hidden">
           <ScreeningPreview />
         </div>
+
+        {/* Quy trình */}
+        <div className="[@media(max-height:899px)]:hidden">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300/90">
+            Quy trình tuyển dụng tinh gọn
+          </p>
+          <ol className="mt-4 space-y-3.5">
+            {HIRING_STEPS.map(({ title, text }, index) => (
+              <li key={title} className="flex gap-3.5">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 font-display text-xs font-semibold text-white ring-1 ring-inset ring-white/25">
+                  {index + 1}
+                </span>
+                <div>
+                  <p className="font-display text-sm font-medium text-white">{title}</p>
+                  <p className="mt-0.5 text-[13px] text-emerald-100/75">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
 
-      <div className="border-t border-white/10 pt-5 text-xs tabular-nums text-[#8E929B]">
+      {/* Footer */}
+      <div className="relative flex justify-center border-t border-white/15 pt-5 text-center text-xs tabular-nums text-emerald-200/75">
         <span className="truncate">
           © {new Date().getFullYear()} {company?.name ?? FALLBACK_NAME}
         </span>
@@ -124,15 +168,15 @@ function MobileBrand() {
   const { data: company } = useCompany();
   const displayName = company ? companyDisplayName(company) : FALLBACK_NAME;
   return (
-    <Link to="/" className="mb-8 inline-flex items-center gap-2.5 lg:hidden">
+    <Link to="/" className="mb-10 inline-flex items-center gap-3 lg:hidden">
       <CompanyLogo
         name={displayName}
         logoUrl={company?.logoUrl}
-        className="h-9 w-9 rounded-lg border border-border bg-[#111827] font-display text-xs text-white"
+        className="h-10 w-10 bg-gradient-to-br from-[#1E5B47] to-[#2E7D63] font-display text-sm text-white"
       />
-      <span className="font-display text-[15px] font-semibold tracking-[-0.02em] text-foreground">
-        {displayName}
-      </span>
+      <p className="font-display text-sm">
+        <span className="font-semibold tracking-[-0.015em] text-foreground">{displayName}</span>
+      </p>
     </Link>
   );
 }
@@ -141,24 +185,9 @@ export default function AuthLayout() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <BrandPanel />
-      <main className="flex min-h-screen flex-col px-6 py-6 sm:px-10">
-        <div className="mx-auto flex w-full max-w-[440px] items-center justify-between gap-4 text-xs text-muted-foreground lg:max-w-none">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 font-medium transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Về trang công ty
-          </Link>
-          <Link
-            to="/candidate/jobs"
-            className="font-medium text-primary transition-colors hover:underline"
-          >
-            Việc làm đang tuyển
-          </Link>
-        </div>
-        <div className="flex flex-1 flex-col justify-center py-6">
-          <div className="mx-auto w-full max-w-[440px] rounded-xl border border-white/80 bg-white/80 p-6 shadow-sm shadow-emerald-950/[0.03] ring-1 ring-border/70 backdrop-blur-md sm:p-8">
+      <main className="flex min-h-screen flex-col bg-white/75 px-6 py-8 backdrop-blur-md sm:px-10">
+        <div className="flex flex-1 flex-col justify-center">
+          <div className="mx-auto w-full max-w-[420px]">
             <MobileBrand />
             <Outlet />
           </div>
