@@ -1,13 +1,8 @@
-import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { Bot, Check, ClipboardList, Filter, Info } from 'lucide-react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { Controller, useForm, useWatch } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
 import { Field } from '@/components/common/FormField';
+import InfoPopover from '@/components/common/InfoPopover';
 import SegmentedControl from '@/components/common/SegmentedControl';
 import TagInput from '@/components/common/TagInput';
+import RubricWeightDials from '@/components/hr/RubricWeightDials';
 import { emptyJobForm, type JobFormValues } from '@/components/hr/jobFormValues';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -20,6 +15,14 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { handleFormError } from '@/lib/errorUtils';
+import { cn } from '@/lib/utils';
+import { zodResolver } from '@hookform/resolvers/zod';
+import type { LucideIcon } from 'lucide-react';
+import { Bot, Check, ClipboardList, Filter } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { useNavigate } from 'react-router-dom';
+import { z } from 'zod';
 
 // Messages mirror the backend rules in apps/api/src/routes/jobs/jobs.schema.ts (W1-BE-04).
 const weightSchema = (label: string) =>
@@ -105,28 +108,73 @@ const jobSchema = z.object({
   status: z.enum(['OPEN', 'CLOSED']),
 });
 
+const CV_THRESHOLD_STOPS = [
+  { value: 50, label: 'Nới lỏng' },
+  { value: 70, label: 'Cân bằng' },
+  { value: 80, label: 'Khắt khe' },
+  { value: 90, label: 'Rất khắt khe' },
+] as const;
+
+function describeCvThreshold(score: number): {
+  level: string;
+  badgeClass: string;
+  summary: string;
+} {
+  if (score < 55) {
+    return {
+      level: 'Nới lỏng',
+      badgeClass: 'bg-sky-50 text-sky-700',
+      summary: 'Giữ nhiều hồ sơ tiềm năng để HR tự lọc thêm.',
+    };
+  }
+  if (score < 75) {
+    return {
+      level: 'Cân bằng',
+      badgeClass: 'bg-emerald-50 text-emerald-700',
+      summary: 'Khuyên dùng — lọc hồ sơ đáp ứng phần lớn kỹ năng bắt buộc.',
+    };
+  }
+  if (score < 85) {
+    return {
+      level: 'Khắt khe',
+      badgeClass: 'bg-amber-50 text-amber-700',
+      summary: 'Ưu tiên ứng viên khớp cao kỹ năng và kinh nghiệm.',
+    };
+  }
+  return {
+    level: 'Rất khắt khe',
+    badgeClass: 'bg-rose-50 text-rose-700',
+    summary: 'Chỉ đề xuất hồ sơ nổi bật nhất (số ứng viên đạt sẽ ít hơn).',
+  };
+}
+
 function Section({
   icon: Icon,
   title,
   step,
   description,
+  titleAside,
   children,
 }: {
   icon: LucideIcon;
   title: string;
   step: string;
   description?: string;
+  titleAside?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <Card className="flex flex-col gap-5 p-6">
       <div className="flex flex-col gap-1 border-b border-border pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Icon className="h-5 w-5 text-muted-foreground" />
             <h2 className="text-card-title text-foreground">{title}</h2>
+            {titleAside}
           </div>
-          <span className="text-xs uppercase tracking-wider text-muted-foreground">{step}</span>
+          <span className="shrink-0 text-xs uppercase tracking-wider text-muted-foreground">
+            {step}
+          </span>
         </div>
         {description && <p className="text-xs text-muted-foreground">{description}</p>}
       </div>
@@ -153,12 +201,8 @@ export default function JobForm({
     formState: { errors, isSubmitting },
   } = useForm<JobFormValues>({ defaultValues, resolver: zodResolver(jobSchema) });
   const threshold = useWatch({ control, name: 'cvPassThreshold' });
-  const rubric = useWatch({ control, name: 'rubricWeights' });
-  const rubricTotal =
-    (rubric?.technical ?? 0) +
-    (rubric?.communication ?? 0) +
-    (rubric?.relevance ?? 0) +
-    (rubric?.evidence ?? 0);
+  const safeThreshold = Number.isFinite(threshold) ? threshold : 0;
+  const thresholdGuide = describeCvThreshold(safeThreshold);
 
   return (
     <form
@@ -205,7 +249,7 @@ export default function JobForm({
           id="description"
           label={
             <>
-              Mô tả công việc &amp; yêu cầu năng lực <span className="text-destructive">*</span>
+              Mô tả công việc <span className="text-destructive">*</span>
             </>
           }
           error={errors.description?.message}
@@ -293,7 +337,7 @@ export default function JobForm({
             )}
           />
         </Field>
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="max-w-xs">
           <Field
             id="minYearsExperience"
             label="Kinh nghiệm tối thiểu"
@@ -316,45 +360,122 @@ export default function JobForm({
               </span>
             </div>
           </Field>
-          <Field
-            id="cvPassThreshold"
-            label="Ngưỡng điểm đạt CV"
-            aside={<span className="font-semibold text-primary">{threshold}/100</span>}
-            hint="Hồ sơ đạt từ ngưỡng này sẽ được mời phỏng vấn AI"
-            error={errors.cvPassThreshold?.message}
-          >
-            <div className="flex h-[38px] items-center">
+        </div>
+
+        {/* Ngưỡng điểm đạt CV tinh giản, dễ hiểu cho HR */}
+        <Controller
+          name="cvPassThreshold"
+          control={control}
+          render={({ field }) => (
+            <div className="space-y-2.5 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor="cvPassThreshold" className="text-sm font-medium text-foreground">
+                    Ngưỡng điểm đạt CV
+                  </label>
+                  <InfoPopover
+                    label="Cách tính ngưỡng điểm đạt CV"
+                    title="Ngưỡng điểm đạt CV"
+                    align="left"
+                  >
+                    <p>
+                      AI đối chiếu kỹ năng bắt buộc, kỹ năng ưu tiên và kinh nghiệm trên thang
+                      0–100. Hồ sơ từ ngưỡng này trở lên sẽ được AI gợi ý <strong>Đạt</strong>.
+                    </p>
+                    <p className="text-muted-foreground">
+                      Ứng viên không nhìn thấy điểm số hay ngưỡng; HR luôn là người quyết định cuối.
+                    </p>
+                  </InfoPopover>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span
+                    className={cn(
+                      'rounded-full px-2 py-0.5 text-[11px] font-medium',
+                      thresholdGuide.badgeClass,
+                    )}
+                  >
+                    {thresholdGuide.level}
+                  </span>
+                  <span className="font-display text-sm font-semibold tabular-nums text-foreground">
+                    {safeThreshold}/100
+                  </span>
+                </div>
+              </div>
+
               {/* Controlled on purpose: with register(), RHF never pushes the default value into a
                   range input, so it showed the midpoint (50) and saved 50 over the real value. */}
-              <Controller
-                name="cvPassThreshold"
-                control={control}
-                render={({ field }) => (
-                  <input
-                    id="cvPassThreshold"
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-indigo-100 accent-primary"
-                    ref={field.ref}
-                    name={field.name}
-                    onBlur={field.onBlur}
-                    value={Number.isFinite(field.value) ? field.value : 0}
-                    onChange={(event) => field.onChange(event.target.valueAsNumber)}
-                  />
-                )}
+              <input
+                id="cvPassThreshold"
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-primary"
+                ref={field.ref}
+                name={field.name}
+                onBlur={field.onBlur}
+                value={Number.isFinite(field.value) ? field.value : 0}
+                onChange={(event) => field.onChange(event.target.valueAsNumber)}
               />
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {CV_THRESHOLD_STOPS.map((stop) => {
+                  const active = safeThreshold === stop.value;
+                  return (
+                    <button
+                      key={stop.value}
+                      type="button"
+                      onClick={() => field.onChange(stop.value)}
+                      className={cn(
+                        'rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors',
+                        active
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground',
+                      )}
+                    >
+                      {stop.label} ({stop.value})
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="min-h-[18px] text-xs text-muted-foreground">
+                {thresholdGuide.summary}
+              </p>
+
+              {errors.cvPassThreshold?.message && (
+                <p role="alert" className="text-xs text-destructive">
+                  {errors.cvPassThreshold.message}
+                </p>
+              )}
             </div>
-          </Field>
-        </div>
+          )}
+        />
       </Section>
 
       <Section
         icon={Bot}
         title="Phỏng vấn AI"
         step="Phần 3/3"
-        description="Thiết lập vòng phỏng vấn sơ loại tự động"
+        description="Thiết lập số câu hỏi và ưu tiên tiêu chí chấm vòng phỏng vấn sơ loại"
+        titleAside={
+          <InfoPopover
+            label="Thông tin kỹ thuật về Phỏng vấn AI"
+            title="Cơ chế vận hành Phỏng vấn AI"
+            align="left"
+          >
+            <p>
+              <strong>Sinh câu hỏi tự động:</strong> AI tự tạo bộ câu hỏi cá nhân hoá từ mô tả công
+              việc, CV và những kỹ năng cần kiểm chứng của từng ứng viên ngay khi họ bắt đầu phiên.
+            </p>
+            <p>
+              <strong>Ghi âm &amp; chấm điểm:</strong> Ứng viên trả lời bằng giọng nói hoặc chữ; hệ
+              thống tự chuyển giọng nói thành văn bản, chấm 4 tiêu chí kèm trích dẫn câu trả lời để
+              HR xem và chốt kết quả cuối cùng.
+            </p>
+          </InfoPopover>
+        }
       >
         <Field
           id="interviewQuestionCount"
@@ -365,7 +486,7 @@ export default function JobForm({
             name="interviewQuestionCount"
             control={control}
             render={({ field }) => (
-              <SegmentedControl
+              <SegmentedControl<'3' | '4' | '5'>
                 ariaLabel="Số lượng câu hỏi phỏng vấn"
                 tone="primary"
                 className="w-full max-w-sm"
@@ -380,48 +501,24 @@ export default function JobForm({
             )}
           />
         </Field>
-        <div className="flex items-start gap-2.5 rounded-lg bg-indigo-50/60 p-3">
-          <Info className="mt-0.5 h-[18px] w-[18px] shrink-0 text-primary" />
-          <p className="text-xs leading-relaxed text-slate-600">
-            AI sẽ tự sinh câu hỏi dựa trên mô tả công việc, CV và các kỹ năng còn thiếu của từng ứng
-            viên khi họ bắt đầu phỏng vấn.
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {(
-            [
-              ['technical', 'Chuyên môn'],
-              ['communication', 'Giao tiếp'],
-              ['relevance', 'Mức độ phù hợp'],
-              ['evidence', 'Bằng chứng'],
-            ] as const
-          ).map(([name, label]) => (
-            <Field
-              key={name}
-              id={`rubricWeights.${name}`}
-              label={label}
-              error={errors.rubricWeights?.[name]?.message}
-            >
-              <Input
-                id={`rubricWeights.${name}`}
-                type="number"
-                min={0}
-                max={100}
-                {...register(`rubricWeights.${name}` as const, { valueAsNumber: true })}
-              />
-              <p className="text-xs text-muted-foreground">Trọng số {label.toLowerCase()} (%)</p>
-            </Field>
-          ))}
-        </div>
-        <div
-          className={
-            rubricTotal === 100
-              ? 'rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-700'
-              : 'rounded-lg bg-red-50 p-3 text-sm font-medium text-red-700'
-          }
-        >
-          Tổng trọng số: {rubricTotal}% {rubricTotal === 100 ? '— Hợp lệ' : '— Cần bằng 100%'}
-        </div>
+
+        <Controller
+          name="rubricWeights"
+          control={control}
+          render={({ field }) => (
+            <RubricWeightDials
+              value={field.value}
+              onChange={field.onChange}
+              fieldErrors={{
+                technical: errors.rubricWeights?.technical?.message,
+                communication: errors.rubricWeights?.communication?.message,
+                relevance: errors.rubricWeights?.relevance?.message,
+                evidence: errors.rubricWeights?.evidence?.message,
+              }}
+            />
+          )}
+        />
+
         {errors.rubricWeights?.message && (
           <p role="alert" className="text-xs text-destructive">
             {errors.rubricWeights.message}
@@ -448,7 +545,7 @@ export default function JobForm({
                 name="status"
                 control={control}
                 render={({ field }) => (
-                  <SegmentedControl
+                  <SegmentedControl<'OPEN' | 'CLOSED'>
                     ariaLabel="Trạng thái tin"
                     value={field.value}
                     onChange={field.onChange}
